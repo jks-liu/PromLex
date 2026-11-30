@@ -1543,7 +1543,7 @@ mod tests {
 
         let (system, user) = build_messages(&AppData::default(), &request);
 
-        assert!(system.contains("Automatically detect the source language"));
+        assert!(system.starts_with("Translate faithfully to Chinese."));
         assert!(system.ends_with("Additional instructions:\nUse a friendly tone."));
         assert_eq!(user, "Text to translate:\nHello");
     }

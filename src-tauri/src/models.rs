@@ -197,9 +197,7 @@ pub struct ConfigurationImport {
     pub prompts: Vec<PromptTemplate>,
 }
 
-pub const DEFAULT_TRANSLATION_PROMPT: &str = "Automatically detect the source language. {{translation_direction}} Preserve the original meaning, tone, formatting, markup and line breaks. Use the terminology below when relevant. Return only the translated text.\n\n{{glossary}}";
-const PREVIOUS_TRANSLATION_PROMPT: &str = "Automatically detect the source language and translate faithfully to {{target_language}}. Preserve the original meaning, tone, formatting, markup and line breaks. Use the terminology below when relevant. Return only the translated text.\n\n{{glossary}}";
-const LEGACY_TRANSLATION_PROMPT: &str = "Translate faithfully from {{source_language}} to {{target_language}}. Preserve the original meaning, tone, formatting, markup and line breaks. Use the terminology below when relevant. Return only the translated text.\n\n{{glossary}}";
+pub const DEFAULT_TRANSLATION_PROMPT: &str = "{{translation_direction}} Keep the original tone, formatting, markup and line breaks. Use the glossary where relevant. Return only the translation.\n\n{{glossary}}";
 
 fn default_prompts() -> Vec<PromptTemplate> {
     vec![PromptTemplate {
@@ -208,19 +206,6 @@ fn default_prompts() -> Vec<PromptTemplate> {
         content: DEFAULT_TRANSLATION_PROMPT.to_string(),
         updated_at: "2026-01-01T00:00:00Z".to_string(),
     }]
-}
-
-impl AppData {
-    pub(crate) fn upgrade_default_prompt(&mut self) {
-        for prompt in &mut self.prompts {
-            if prompt.id == "faithful-translation"
-                && (prompt.content == LEGACY_TRANSLATION_PROMPT
-                    || prompt.content == PREVIOUS_TRANSLATION_PROMPT)
-            {
-                prompt.content = DEFAULT_TRANSLATION_PROMPT.to_string();
-            }
-        }
-    }
 }
 
 impl Default for AppData {
@@ -311,21 +296,6 @@ mod tests {
     use super::{
         AppSettings, DownloadLocation, Provider, ProxyMode, ReasoningParser, TranslateOptions,
     };
-
-    #[test]
-    fn default_prompt_upgrade_keeps_user_edits() {
-        let mut data = super::AppData::default();
-        assert!(data.prompts[0].content.starts_with("Automatically detect"));
-        data.prompts[0].content = super::LEGACY_TRANSLATION_PROMPT.into();
-        data.upgrade_default_prompt();
-        assert_eq!(data.prompts[0].content, super::DEFAULT_TRANSLATION_PROMPT);
-        data.prompts[0].content = "My custom translation instructions".into();
-        data.upgrade_default_prompt();
-        assert_eq!(
-            data.prompts[0].content,
-            "My custom translation instructions"
-        );
-    }
 
     #[test]
     fn settings_default_timeout_is_180_seconds() {

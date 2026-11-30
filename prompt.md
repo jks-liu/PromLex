@@ -206,6 +206,21 @@ Translated PDF text cannot fit its original layout at a readable font size (7.7p
 - 翻译可以中途取消
 - 文本翻译，添加继续翻译按钮，用户可以修改译文（包括取消后），然后继续翻译
 
+- 继续翻译功能有bug，请修复
+- Translation instructions默认隐藏
+- UI紧凑一点，这样翻译文本区域可以大一点
+- 不要限制翻译文本区域的宽度
+- 新增导入导出配置/AI Provider功能
+- 左下角显示软件版本
+- 新增一个About页面，copyright LIU Jinchen。同时在https://github.com/jks-liu/PromLex/releases 检测有无新版本
+- About页包含项目GitHub官网链接
+
+### 日期
+models.rs中的PREVIOUS_TRANSLATION_PROMPT和LEGACY_TRANSLATION_PROMPT都是什么遗留代码？可以清除吗。DEFAULT_TRANSLATION_PROMPT和ai.rs中的translation_direction有什么关系？translation_direction中的提示词是我手工编写的，DEFAULT_TRANSLATION_PROMPT等也请按照这个改写。
+
+本次修改提示词的配置不需要向前兼容，不要担心覆盖用户编辑
+
+glossary还可以添加（本词）不用翻译标识。
 
 ## TODO
 - 取消后再翻译可能有问题
