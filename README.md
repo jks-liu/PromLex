@@ -1,191 +1,46 @@
 # PromLex · 语锚
 
-PromLex is a Tauri-based AI translation studio for text and documents. The desktop app starts a local Web service, so the same interface and features are available in the installed app and at `http://127.0.0.1:48731`.
+[简体中文](README.zh-CN.md) · [Download PromLex](https://github.com/jks-liu/PromLex/releases/latest) · [Watch the walkthrough](docs/media/promlex-tour.mp4) (Mandarin audio, English and Chinese subtitles)
 
-## Features
+PromLex translates text, documents and folders with a cloud or local AI model of your choice. Use a glossary to keep technical terms consistent, or export a document with the original and translation together for review.
 
-- Text translation with reusable prompt templates, per-translation instructions, inline template guidance and any number of selected glossaries.
-- Optional Markdown rendering of translated text, with a remembered toggle and raw-text copying.
-- Automatic source-language detection and preset or custom target languages.
-- Persistent translation history shared by the desktop app and local Web interface.
-- Import and export of prompts and glossaries as JSON.
-- AI providers use the OpenAI Responses API shape. Cloud services and local runtimes such as Ollama, llama.cpp and LM Studio can be configured by entering their OpenAI-compatible base URL.
-- Provider models define their context size, maximum segments per batch, maximum concurrent requests and whether the model is reserved for text translation.
-- HTTP, HTTPS, SOCKS5 and SOCKS5H proxy support.
-- English and Simplified Chinese interfaces.
-- Streaming text and file translation with selectable reasoning effort, optional document summaries, cancellation and queued file jobs.
-- Document translation for PDF, DOCX, PPTX, XLSX, TXT, Markdown, HTML, CSV, JSON, SRT and VTT.
-- Optional output folders receive fully translated files as they finish. Select the same output folder after interruption to reuse existing files by relative path; incomplete or failed files are not written. Browser folder writing requires a browser with the File System Access API (such as Chrome or Edge) on localhost or HTTPS.
-- Recursive folder and archive translation: ZIP, RAR, 7z, tar, tar.gz/tgz, tar.bz2/tbz/tbz2, tar.xz/txz, tar.zst/tzst and tar.lzma inputs; results always use 7z. Relative paths and unsupported files (including nested archives) are preserved. Expanded input is limited to 75 MB and 10,000 entries. Encrypted and multipart archives are not supported.
-- Optional system and AI conversation logs with configurable minimum log level.
-- Image translation for PNG, JPG and WebP, including images embedded in Office documents, when the configured Responses API provider supports image input and the `image_generation` tool.
-- Local-only Web access with the same React interface and Rust API used by the desktop app.
+![An English departure reminder and its Chinese translation, with the Sailing terms glossary selected](docs/media/translate-en.png)
 
-Office Open XML documents are unpacked locally. PromLex extracts paragraph or text-block content, translates it, replaces the original text, and writes a new document while retaining the package structure and formatting data. Images are left unchanged unless image support is explicitly enabled for the selected provider.
+## Install and connect a model
 
-## Build and Run
+1. Download the package for Windows, macOS or Linux from the release page above. On macOS, choose the build for your processor (Apple Silicon or Intel). Install and launch PromLex.
+2. Open **AI providers → Add provider**. Enter a name and an OpenAI-compatible API base URL ending in `/v1`. For example, if Ollama is running locally on its default port, use `http://127.0.0.1:11434/v1`. Enter an API key if your service requires one.
+3. Use **Discover models** or enter the model ID from your provider. Set **Text endpoint** to `/responses` or `/chat/completions`, whichever the model supports. Check the context size, leave **Enabled** selected, then **Save**.
+4. Click **Test** beside the saved provider. If the test fails, check the URL, endpoint, model ID and key. For a local model, also check that the runtime is running and the model is installed.
 
-### Prerequisites
+<img src="docs/media/provider-en.png" width="440" alt="Ollama provider settings showing the local API URL, model ID and Chat Completions endpoint">
 
-- Node.js 20 or newer and npm.
-- Rust 1.93 or newer with Cargo.
-- The platform prerequisites for Tauri 2. On Windows, install the WebView2 Runtime and Visual Studio Build Tools with the Desktop C++ workload and Windows SDK.
-- A configured AI provider is required before a translation can be performed.
+While PromLex is running, you can open the same workspace in a browser on this computer at `http://127.0.0.1:48731`. Both interfaces share providers, glossaries and history. The selected AI provider receives the content you translate.
 
-Check the toolchain before installing dependencies:
+## Translate a passage
 
-```powershell
-node --version
-npm --version
-rustc --version
-cargo --version
-```
+1. Open **Translate** and select the provider and target language. PromLex detects the source language. If the passage is already in the target language, PromLex translates it into the **Secondary language**.
+2. Paste the passage into **Source**. For a one-off request, enter **Translation instructions**, such as “Use short sentences suitable for a ship’s checklist.” For recurring work, save the instruction in **Prompts** and select that template next time.
+3. To use a preferred term, open **Glossaries → New glossary**, add a source term and its translation (for example, *logbook* → *航海日志*), and save. Back in **Translate**, tick the glossary. You can select several glossaries or mark a product name **Do not translate**.
+4. Click **Translate** and review the result alongside the source. **Copy result** copies the raw text even when **Render Markdown** is on. Open **History** to revisit a translation.
 
-### Install
+## Translate a document or folder
 
-Run these commands from the repository root:
+![Harbor guide.md selected on the Files page with Original + translation as the output format](docs/media/files-en.png)
 
-```powershell
-npm ci
-```
+1. Open **Files**. Drop in a document or archive, or use **Choose folder** for a directory. Select the target language, provider and any glossaries.
+2. Under **Output format**, choose **Translation only** for a finished document or **Original + translation** to review each passage with its translation. In bilingual mode, you can customize the separator.
+3. Click **Translate file** and follow **Translation jobs**. When the job finishes, choose **Download translation**. If the job reports failed batches, use **Retry failed batches** before downloading.
 
-Use `npm install` instead when `package-lock.json` is intentionally being updated.
+| Input | What to expect |
+| --- | --- |
+| PDF, DOCX, PPTX, XLSX | Structure and formatting are retained where the format permits. Check the job for PDF pages where the translation could not fit. |
+| TXT, Markdown, HTML, CSV, JSON, SRT, VTT | Translate prose, structured content or subtitles in their original file format. |
+| PNG, JPG, WebP and embedded Office images | Enable image input/output for a provider that supports image input and the Responses API’s `image_generation` tool. |
+| Folders, ZIP, RAR, 7z, tar and compressed tar | Download a 7z archive with relative paths preserved. Unsupported files and nested archives pass through unchanged. Inputs may contain up to 10,000 entries and 75 MB expanded. Use single-part, unencrypted archives. |
 
-### Desktop development
+For a folder or archive, **Choose output folder** saves each completed file as it finishes. Start with an empty output folder for a new project. To resume, submit the same source and select the same output folder. PromLex reuses files with matching relative paths. Browser folder writing requires a compatible browser such as Chrome or Edge on localhost or HTTPS.
 
-Start the Tauri desktop application with:
+Build instructions, tests, packaging and release procedures are in the [development guide](DEVELOPMENT.md).
 
-```powershell
-npm run tauri dev
-```
-
-This starts the Vite frontend at `http://localhost:1420` and the local API service at `http://127.0.0.1:48731`. Do not add `--server` to this command; `--server` is for the standalone Web service and does not open a desktop window.
-
-### Frontend and standalone Web development
-
-To run the Web interface without a Tauri window, build the frontend and start the Rust server separately:
-
-```powershell
-npm run build
-cargo build --manifest-path src-tauri/Cargo.toml
-src-tauri\target\debug\promlex.exe --server
-```
-
-Open `http://127.0.0.1:48731` in a browser. On Linux or macOS, use `src-tauri/target/debug/promlex --server` instead. The standalone server is intended for Web access and automated tests; normal desktop users should launch the Tauri application.
-
-### Release builds
-
-Build the frontend and an unbundled optimized desktop executable:
-
-```powershell
-npm run tauri build -- --no-bundle
-```
-
-The executable is written to `src-tauri/target/release/promlex.exe` on Windows (or `src-tauri/target/release/promlex` on Linux/macOS). This is useful for a quick local smoke test, but it does not create an installer.
-
-To create the platform installer and bundled application:
-
-```powershell
-npm run tauri build
-```
-
-Artifacts are placed under `src-tauri/target/release/bundle/`. The exact subdirectory and file type depend on the host operating system and the configured Tauri bundle targets.
-
-### Versioning
-
-Use the version bump script so npm, Cargo and Tauri metadata stay synchronized:
-
-```powershell
-# 0.1.1 -> 0.1.2 (default)
-npm run version:bump
-
-# Bump and build the Tauri installer/application
-npm run version:bump -- patch --build
-
-# Or choose the release level explicitly
-npm run version:bump -- minor
-npm run version:bump -- major
-
-# Or set an exact version
-npm run version:bump -- 1.0.0
-
-# Explicitly skip the build (the default behavior)
-npm run version:bump -- patch --no-build
-
-# Show the current synchronized version without changing files
-npm run version:bump -- current
-```
-
-The script updates `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and `src-tauri/tauri.conf.json`. It stops before writing if any of those files contain a different current version.
-By default it only updates version metadata. Add `--build` to run `npm run tauri build` after the update; use `--no-build` to make the choice explicit.
-
-### Automatic GitHub releases
-
-See [the automatic release guide (中文)](RELEASE.md) for setup, release commands, build artifacts and failure recovery.
-
-Push a tag named `releases/vX.Y.Z` to trigger `.github/workflows/release.yml`. The tag must point to a commit containing this workflow, and its version must match all npm, Cargo and Tauri version metadata. Prerelease tags and versions with leading zeroes are rejected.
-
-For example, to release version 1.0.2:
-
-```powershell
-npm run version:bump -- 1.0.2
-node scripts/check-release-version.mjs releases/v1.0.2
-git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock src-tauri/tauri.conf.json
-git commit -m "Release 1.0.2"
-git push origin HEAD
-git tag -a releases/v1.0.2 -m "Release 1.0.2"
-git push origin releases/v1.0.2
-```
-
-The workflow runs frontend unit tests, Rust formatting, Clippy and Rust unit tests before packaging. It builds Windows x64 NSIS/MSI installers, Linux x64 DEB/RPM/AppImage packages, and macOS Apple Silicon and Intel DMG installers. Tauri's build step also type-checks and builds the frontend.
-
-Only after every build succeeds does a final job create a draft Release, upload all packages and publish it with generated release notes. Build failures leave no new Release. If uploading fails, the Release stays a draft; rerun the failed job from the Actions tab to finish uploading and publishing. An already published Release is never overwritten by a rerun.
-
-GitHub Actions must be enabled and repository/organization policy must allow the workflow's `contents: write` permission. The workflow uses GitHub's automatic `GITHUB_TOKEN`; no personal access token is needed. Packages currently have no configured Windows signing or macOS signing/notarization; signing requires a separate certificate and secrets setup.
-
-### Verification
-
-Run the focused checks before packaging:
-
-```powershell
-npm test
-npm run build
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
-The end-to-end suite starts its own isolated Web service and checks desktop, mobile and Simplified Chinese layouts:
-
-```powershell
-npx playwright install chromium
-npm run test:e2e
-```
-
-The browser installation command is only needed once per machine. If Chromium is unavailable, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a compatible local Chromium or Edge executable.
-
-## Configuration and data
-
-Configure at least one enabled AI provider before translating. Use a base URL that exposes the Responses API and enter the model's context size manually when model discovery does not report it. Provider API keys and all application data are stored in the current user's platform data directory and are never sent to the PromLex Web frontend except through the local loopback service. Web binding is restricted to loopback addresses (`127.0.0.1` or `::1`) so another device cannot read the local configuration.
-
-Changes to the Web listening address or port take effect after restarting PromLex. The default prompt can be edited but is retained if deletion is requested, ensuring a usable translation instruction is always available.
-
-## Troubleshooting
-
-The desktop app and standalone Web server use port `48731` by default. Only one process can listen on that port:
-
-```powershell
-Get-NetTCPConnection -LocalPort 48731 -ErrorAction SilentlyContinue
-```
-
-Close an existing PromLex instance before starting another standalone server or running the end-to-end suite. The Web address and port can also be changed in Settings; restart PromLex after changing them.
-
-For isolated tests or development data, set `TRANOVA_DATA_DIR` to a separate directory before starting the server. This prevents test providers, prompts, glossaries and history from changing your normal application data.
-
-## Platform notes
-
-Tauri desktop packaging is configured for Windows, Linux and macOS. Mobile packaging is not enabled in this release because the current architecture intentionally exposes no Web service on mobile and would require a separate Tauri command transport for feature parity.
-
-The Chinese product name is **语锚**. PromLex retains the previous Tranova data directory and browser preference keys so existing settings and history remain available. `PROMLEX_DATA_DIR` takes precedence over the compatible `TRANOVA_DATA_DIR` override.
-
-Tauri caches absolute paths to generated plugin permissions. The build script relocates these cached paths when the repository (including `target/`) is moved or renamed; no manual cache cleanup is required.
+Copyright LIU Jinchen
