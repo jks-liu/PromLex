@@ -222,6 +222,15 @@ models.rs中的PREVIOUS_TRANSLATION_PROMPT和LEGACY_TRANSLATION_PROMPT都是什�
 
 glossary还可以添加（本词）不用翻译标识。
 
+哪里决定是调用/responses 还是 /chat/completions
+
+你帮我看看我当前配置的ai返回404是为什么
+
+请在界面提示当前选择的端点。
+另外此ai文档在https://internlm.intern-ai.org.cn/docEn/docs/Chat，请问glm45能正确控制推理吗？
+
+当前根据推理选择端点的逻辑很奇怪，请重新设计
+
 ## TODO
 - 取消后再翻译可能有问题
 

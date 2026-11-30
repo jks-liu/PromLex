@@ -16,6 +16,7 @@ function blankProvider(): Provider {
   return {
     id: crypto.randomUUID(),
     ...DEFAULT_PROVIDER,
+    textEndpoint: "/responses",
     reasoningParser: "auto",
     apiKey: "",
     proxyMode: "settings",
@@ -106,7 +107,7 @@ export function ProvidersPage({ data, onReload }: { data: BootstrapData; onReloa
         {data.providers.map((provider) => (
           <article className="list-item provider-item" key={provider.id}>
             <div className="list-icon dark"><Bot size={19} /></div>
-            <div className="list-content"><strong>{provider.name}</strong><span>{provider.model || t("common.noModel")} · {provider.contextSize.toLocaleString()} {t("provider.contextUnit")} · {provider.maxSegments} {t("provider.segmentsUnit")} · {provider.maxConcurrent} {t("provider.concurrentUnit")}</span></div>
+            <div className="list-content"><strong>{provider.name}</strong><span>{provider.model || t("common.noModel")} · {provider.contextSize.toLocaleString()} {t("provider.contextUnit")} · {provider.maxSegments} {t("provider.segmentsUnit")} · {provider.maxConcurrent} {t("provider.concurrentUnit")}</span><span>{t("provider.textEndpoint", { endpoint: provider.textEndpoint })}</span></div>
             <span className={`badge ${provider.enabled ? "enabled" : ""}`}>{provider.enabled ? t("common.enabled") : t("common.disabled")}</span>
             <div className="list-actions">
               <button className="icon-text-button compact" onClick={() => void test(provider.id)} disabled={testing === provider.id}><Wifi size={16} /> {testing === provider.id ? t("common.testing") : t("common.test")}</button>
@@ -128,7 +129,16 @@ export function ProvidersPage({ data, onReload }: { data: BootstrapData; onReloa
               const model = models.find((item) => item.id === event.target.value);
               setEditing({ ...editing, model: event.target.value, contextSize: model?.contextSize || editing.contextSize });
             }} /><button className="icon-text-button compact" type="button" onClick={() => void discover()} disabled={discovering || !editing.baseUrl} title={t("provider.discoverModels")}><Search size={16} /> {discovering ? t("provider.discovering") : t("provider.discoverModels")}</button></div><datalist id="promlex-provider-models">{models.map((model) => <option value={model.id} key={model.id}>{model.contextSize ? `${model.id} (${model.contextSize.toLocaleString()})` : model.id}</option>)}</datalist></label>
-            <label className="full"><span>{t("provider.reasoningParser")}</span><select value={editing.reasoningParser} onChange={(event) => setEditing({ ...editing, reasoningParser: event.target.value as Provider["reasoningParser"] })}><option value="auto">{t("provider.reasoningParserAuto")}</option><option value="openai">OpenAI Responses API</option><option value="qwen3">qwen3</option><option value="deepseek_r1">deepseek_r1</option><option value="deepseek_v3">deepseek_v3</option><option value="glm45">glm45</option><option value="gemma4">gemma4</option><option value="granite">granite</option></select><small className="field-hint">{t("provider.reasoningParserHint")}</small></label>
+            <label className="full">
+              <span>{t("provider.textEndpointLabel")}</span>
+              <select value={editing.textEndpoint} onChange={(event) => setEditing({ ...editing, textEndpoint: event.target.value as Provider["textEndpoint"] })}>
+                <option value="/responses">/responses</option>
+                <option value="/chat/completions">/chat/completions</option>
+              </select>
+            </label>
+            {editing.textEndpoint === "/chat/completions" && (
+              <label className="full"><span>{t("provider.reasoningParser")}</span><select value={editing.reasoningParser} onChange={(event) => setEditing({ ...editing, reasoningParser: event.target.value as Provider["reasoningParser"] })}><option value="auto">{t("provider.reasoningParserAuto")}</option><option value="openai">OpenAI (reasoning_effort)</option><option value="intern">Intern (thinking_mode)</option><option value="qwen3">qwen3</option><option value="deepseek_r1">deepseek_r1</option><option value="deepseek_v3">deepseek_v3</option><option value="glm45">glm45</option><option value="gemma4">gemma4</option><option value="granite">granite</option></select><small className="field-hint">{t("provider.reasoningParserHint")}</small></label>
+            )}
             <label><span>{t("provider.contextSize")}</span><input type="number" min={1024} max={2000000} step={1024} value={editing.contextSize} onChange={(event) => setEditing({ ...editing, contextSize: Number(event.target.value) })} /></label>
             <label><span>{t("provider.maxSegments")}</span><input type="number" min={1} max={1024} value={editing.maxSegments} onChange={(event) => setEditing({ ...editing, maxSegments: Number(event.target.value) })} /></label>
             <label><span>{t("provider.maxConcurrent")}</span><input type="number" min={1} max={64} value={editing.maxConcurrent} onChange={(event) => setEditing({ ...editing, maxConcurrent: Number(event.target.value) })} /></label>

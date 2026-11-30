@@ -1,5 +1,5 @@
 export type ReasoningEffort = "none" | "low" | "medium" | "high";
-export type ReasoningParser = "auto" | "openai" | "qwen3" | "deepseek_r1" | "deepseek_v3" | "glm45" | "gemma4" | "granite";
+export type ReasoningParser = "auto" | "openai" | "qwen3" | "deepseek_r1" | "deepseek_v3" | "glm45" | "gemma4" | "granite" | "intern";
 export type ProxyMode = "none" | "settings" | "system";
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -13,6 +13,7 @@ export interface Provider {
   name: string;
   baseUrl: string;
   model: string;
+  textEndpoint: "/responses" | "/chat/completions";
   reasoningParser: ReasoningParser;
   apiKey: string;
   proxyMode: ProxyMode;
@@ -25,6 +26,7 @@ export interface Provider {
 }
 
 export interface GlossaryEntry {
+  doNotTranslate?: boolean;
   source: string;
   target: string;
   note?: string;

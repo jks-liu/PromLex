@@ -224,7 +224,7 @@ pub async fn translate_image(
         ));
     }
     let prompt = if request.prompt_id.as_deref().is_none_or(str::is_empty) {
-        request.additional_prompt.trim().to_string()
+        build_messages(&data, request).0
     } else {
         let mut instruction = format!(
         "Translate every readable text element in this image from {} to {}. Preserve all non-text pixels, composition, layout, visual style, font scale and colors. Replace the original text with the translation and return the edited image only.",
@@ -553,6 +553,38 @@ fn append_language_description(prompt: &mut String, request: &TranslateRequest) 
 
 fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String) {
     let direction = translation_direction(request);
+    let glossary_text = |preserved_only: bool| {
+        data.glossaries
+            .iter()
+            .filter(|glossary| request.glossary_ids.contains(&glossary.id))
+            .flat_map(|glossary| &glossary.entries)
+            .filter(|entry| !preserved_only || entry.do_not_translate)
+            .map(|entry| {
+                let mut line = if entry.do_not_translate {
+                    format!(
+                        "- Keep \"{}\" exactly as written (do not translate).",
+                        entry.source
+                    )
+                } else {
+                    format!("- {} => {}", entry.source, entry.target)
+                };
+                if let Some(note) = entry.note.as_deref().filter(|note| !note.trim().is_empty()) {
+                    line.push_str(&format!(" ({note})"));
+                }
+                line
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let append_preserved_terms = |system: &mut String| {
+        let terms = glossary_text(true);
+        if !terms.is_empty() {
+            if !system.is_empty() {
+                system.push_str("\n\n");
+            }
+            system.push_str(&terms);
+        }
+    };
     if request.prompt_id.as_deref().is_none_or(str::is_empty) {
         let mut system = request.additional_prompt.trim().to_string();
         if secondary_language(request).is_some() {
@@ -562,27 +594,16 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
             system.push_str(&direction);
             append_language_description(&mut system, request);
         }
+        append_preserved_terms(&mut system);
         return (system, request.text.clone());
     }
-    let glossary = data
-        .glossaries
-        .iter()
-        .filter(|glossary| request.glossary_ids.contains(&glossary.id))
-        .flat_map(|glossary| glossary.entries.iter())
-        .map(
-            |entry| match entry.note.as_deref().filter(|note| !note.trim().is_empty()) {
-                Some(note) => format!("- {} => {} ({note})", entry.source, entry.target),
-                None => format!("- {} => {}", entry.source, entry.target),
-            },
-        )
-        .collect::<Vec<_>>()
-        .join("\n");
     let template = request
         .prompt_id
         .as_ref()
         .and_then(|id| data.prompts.iter().find(|prompt| &prompt.id == id))
         .map(|prompt| prompt.content.as_str())
         .unwrap_or(crate::models::DEFAULT_TRANSLATION_PROMPT);
+    let glossary = glossary_text(false);
     let render = |input: &str| {
         input
             .replace(
@@ -628,6 +649,9 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
         system.push_str("\n\nTranslation context summary:\n");
         system.push_str(summary);
     }
+    if !template.contains("{{glossary}}") {
+        append_preserved_terms(&mut system);
+    }
     let user = if has_text_slot {
         render(template).replace("{{text}}", &request.text)
     } else {
@@ -644,20 +668,29 @@ async fn call_text_model(
     reasoning_effort: &str,
     stream: Option<StreamCallback>,
 ) -> Result<String, AiError> {
-    let parser = resolve_reasoning_parser(provider);
-    if parser == ReasoningParser::Openai {
+    if provider.text_endpoint == Some(crate::models::TextEndpoint::Responses) {
         call_responses(data, provider, system, user, reasoning_effort, stream).await
     } else {
         call_chat_completions(
             data,
             provider,
-            parser,
+            resolve_reasoning_parser(provider),
             system,
             user,
             reasoning_effort,
             stream,
         )
         .await
+    }
+}
+
+pub(crate) fn migrate_text_endpoint(provider: &mut Provider) {
+    use crate::models::TextEndpoint;
+    if provider.text_endpoint.is_none() {
+        provider.text_endpoint = Some(match resolve_reasoning_parser(provider) {
+            ReasoningParser::Openai => TextEndpoint::Responses,
+            _ => TextEndpoint::ChatCompletions,
+        });
     }
 }
 
@@ -670,7 +703,18 @@ fn resolve_reasoning_parser(provider: &Provider) -> ReasoningParser {
 
 fn infer_reasoning_parser(model: &str) -> ReasoningParser {
     let model = model.to_ascii_lowercase();
-    if model.contains("qwq")
+    if matches!(
+        model.as_str(),
+        "intern-s2"
+            | "intern-s2-preview"
+            | "intern-s2-preview-397b"
+            | "intern-s2-preview-35b"
+            | "intern-s1-pro"
+            | "intern-s1"
+            | "intern-s1-mini"
+    ) {
+        ReasoningParser::Intern
+    } else if model.contains("qwq")
         || model.contains("deepseek-r1")
         || model.contains("deepseek_r1")
         || model.contains("deepseek-reasoner")
@@ -729,9 +773,13 @@ fn build_chat_completions_body(
             { "role": "system", "content": system },
             { "role": "user", "content": user }
         ],
-        "reasoning_effort": effort,
         "stream": true,
     });
+    if parser == ReasoningParser::Intern {
+        body["thinking_mode"] = json!(thinking);
+        return body;
+    }
+    body["reasoning_effort"] = json!(effort);
     match parser {
         ReasoningParser::Qwen3 | ReasoningParser::Gemma4 => {
             body["chat_template_kwargs"] = json!({ "enable_thinking": thinking });
@@ -1473,6 +1521,7 @@ mod tests {
             name: "Provider".to_string(),
             base_url: "http://127.0.0.1:8000/v1".to_string(),
             model: model.to_string(),
+            text_endpoint: Some(crate::models::TextEndpoint::Responses),
             reasoning_parser: ReasoningParser::Auto,
             api_key: String::new(),
             proxy_mode: ProxyMode::None,
@@ -1549,6 +1598,38 @@ mod tests {
     }
 
     #[test]
+    fn marked_terms_are_preserved_with_or_without_a_glossary_slot() {
+        let mut data = AppData::default();
+        data.glossaries.push(
+            serde_json::from_value(json!({
+                "id": "names", "name": "Names", "sourceLanguage": "auto",
+                "targetLanguage": "zh", "updatedAt": "",
+                "entries": [
+                    {"source": "PromLex", "target": "old translation", "doNotTranslate": true},
+                    {"source": "Save", "target": "保存"}
+                ]
+            }))
+            .unwrap(),
+        );
+        let mut request: TranslateRequest = serde_json::from_value(json!({
+            "text": "Save in PromLex", "sourceLanguage": "en", "targetLanguage": "zh",
+            "providerId": "provider", "glossaryIds": ["names"]
+        }))
+        .unwrap();
+        let rule = "Keep \"PromLex\" exactly as written";
+        assert!(build_messages(&data, &request).0.contains(rule));
+        request.prompt_id = Some(data.prompts[0].id.clone());
+        let (system, _) = build_messages(&data, &request);
+        assert!(system.contains(rule));
+        assert!(system.contains("Save => 保存"));
+        assert!(!system.contains("old translation"));
+        data.prompts[0].content = "Translate faithfully.".into();
+        assert!(build_messages(&data, &request).0.contains(rule));
+        request.glossary_ids.clear();
+        assert!(!build_messages(&data, &request).0.contains(rule));
+    }
+
+    #[test]
     fn no_template_uses_only_user_instructions_and_raw_input() {
         let mut request = TranslateRequest {
             text: "Hello".into(),
@@ -1583,6 +1664,41 @@ mod tests {
 
         assert!(summary.ends_with("..."));
         assert!(summary.chars().count() <= MAX_DOCUMENT_SUMMARY_CHARS + 3);
+    }
+
+    #[test]
+    fn legacy_endpoint_is_chosen_once() {
+        use crate::models::TextEndpoint;
+        for (model, expected) in [
+            ("Intern-S2", TextEndpoint::ChatCompletions),
+            ("Qwen3", TextEndpoint::ChatCompletions),
+            ("gpt-5", TextEndpoint::Responses),
+        ] {
+            let mut provider = provider(model);
+            provider.text_endpoint = None;
+            super::migrate_text_endpoint(&mut provider);
+            assert_eq!(provider.text_endpoint, Some(expected));
+            provider.reasoning_parser = ReasoningParser::Glm45;
+            provider.model = "other".into();
+            super::migrate_text_endpoint(&mut provider);
+            assert_eq!(provider.text_endpoint, Some(expected));
+        }
+    }
+
+    #[test]
+    fn intern_controls_thinking_with_a_boolean() {
+        let provider = provider("Intern-S2");
+        let parser = super::resolve_reasoning_parser(&provider);
+        for (effort, enabled) in [
+            ("none", false),
+            ("low", true),
+            ("medium", true),
+            ("high", true),
+        ] {
+            let body = build_chat_completions_body(&provider, parser, "system", "user", effort);
+            assert_eq!(body["thinking_mode"], enabled);
+            assert!(body.get("reasoning_effort").is_none());
+        }
     }
 
     #[test]

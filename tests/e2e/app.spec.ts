@@ -110,6 +110,22 @@ test("language options use native names and stay visible while typing", async ({
   await expect(page.locator(".translate-page .language-custom-hint")).toHaveText("You can also enter any language directly.");
 });
 
+test("provider text endpoint is independent of the model and reasoning parser", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tranova-language", "en"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "AI providers" }).click();
+  await page.getByRole("button", { name: "Add provider" }).click();
+  const endpoint = page.getByRole("combobox", { name: "Text endpoint", exact: true });
+  await expect(endpoint).toHaveValue("/responses");
+  await endpoint.selectOption("/chat/completions");
+  await page.getByRole("combobox", { name: /^Reasoning parser/ }).selectOption("openai");
+  await expect(endpoint).toHaveValue("/chat/completions");
+  await page.getByRole("combobox", { name: /^Model/ }).fill("Intern-S2");
+  await expect(endpoint).toHaveValue("/chat/completions");
+  await endpoint.selectOption("/responses");
+  await expect(page.getByRole("combobox", { name: /^Reasoning parser/ })).toHaveCount(0);
+});
+
 test("provider enabled checkbox has a visible label", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("tranova-language", "en"));
   await page.goto("/", { waitUntil: "domcontentloaded" });

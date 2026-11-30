@@ -8,6 +8,8 @@ pub struct Provider {
     pub base_url: String,
     pub model: String,
     #[serde(default)]
+    pub text_endpoint: Option<TextEndpoint>,
+    #[serde(default)]
     pub reasoning_parser: ReasoningParser,
     #[serde(default)]
     pub api_key: String,
@@ -39,6 +41,15 @@ pub enum ReasoningParser {
     Glm45,
     Gemma4,
     Granite,
+    Intern,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+pub enum TextEndpoint {
+    #[serde(rename = "/responses")]
+    Responses,
+    #[serde(rename = "/chat/completions")]
+    ChatCompletions,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -69,6 +80,8 @@ fn default_max_concurrent() -> usize {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GlossaryEntry {
+    #[serde(default)]
+    pub do_not_translate: bool,
     pub source: String,
     pub target: String,
     #[serde(default)]

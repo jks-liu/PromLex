@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "../api";
 import { Modal } from "../components/Modal";
-import type { BootstrapData, Glossary } from "../types";
+import type { BootstrapData, Glossary, GlossaryEntry } from "../types";
 import { downloadJson, nowIso, readJsonFile } from "../utils";
 
 function blankGlossary(): Glossary {
@@ -17,12 +17,19 @@ export function GlossariesPage({ data, onReload }: { data: BootstrapData; onRelo
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const updateEntry = (index: number, patch: Partial<GlossaryEntry>) => {
+    setEditing((current) => current && ({
+      ...current,
+      entries: current.entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry),
+    }));
+  };
+
   const save = async () => {
     if (!editing?.name.trim()) return;
     setSaving(true);
     setError("");
     try {
-      await api.saveGlossary({ ...editing, name: editing.name.trim(), updatedAt: nowIso(), entries: editing.entries.filter((entry) => entry.source.trim() && entry.target.trim()) });
+      await api.saveGlossary({ ...editing, name: editing.name.trim(), updatedAt: nowIso(), entries: editing.entries.filter((entry) => entry.source.trim() && (entry.doNotTranslate || entry.target.trim())) });
       setEditing(null);
       await onReload();
     } catch (reason) {
@@ -79,9 +86,15 @@ export function GlossariesPage({ data, onReload }: { data: BootstrapData; onRelo
             <div className="terms-head"><span>{t("glossary.sourceTerm")}</span><span>{t("glossary.targetTerm")}</span><span>{t("glossary.note")}</span><span /></div>
             {editing.entries.map((entry, index) => (
               <div className="term-row" key={index}>
-                <input value={entry.source} onChange={(event) => { const entries = [...editing.entries]; entries[index] = { ...entry, source: event.target.value }; setEditing({ ...editing, entries }); }} />
-                <input value={entry.target} onChange={(event) => { const entries = [...editing.entries]; entries[index] = { ...entry, target: event.target.value }; setEditing({ ...editing, entries }); }} />
-                <input value={entry.note || ""} onChange={(event) => { const entries = [...editing.entries]; entries[index] = { ...entry, note: event.target.value }; setEditing({ ...editing, entries }); }} />
+                <input value={entry.source} onChange={(event) => updateEntry(index, { source: event.target.value })} />
+                <div className="term-translation">
+                  <input aria-label={t("glossary.targetTerm")} disabled={entry.doNotTranslate} value={entry.target} onChange={(event) => updateEntry(index, { target: event.target.value })} />
+                  <label className="check-row">
+                    <input type="checkbox" checked={entry.doNotTranslate ?? false} onChange={(event) => updateEntry(index, { doNotTranslate: event.target.checked })} />
+                    <span>{t("glossary.doNotTranslate")}</span>
+                  </label>
+                </div>
+                <input value={entry.note || ""} onChange={(event) => updateEntry(index, { note: event.target.value })} />
                 <button className="icon-button" onClick={() => setEditing({ ...editing, entries: editing.entries.filter((_, itemIndex) => itemIndex !== index) })}><X size={16} /></button>
               </div>
             ))}

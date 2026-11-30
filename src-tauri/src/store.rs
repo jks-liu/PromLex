@@ -44,11 +44,14 @@ impl AppStore {
             .expect("a configured or platform data directory is always present");
         fs::create_dir_all(directory)?;
         let path = directory.join("tranova-data.json");
-        let data = match fs::read_to_string(&path) {
+        let mut data = match fs::read_to_string(&path) {
             Ok(contents) => serde_json::from_str(&contents).unwrap_or_else(|_| AppData::default()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => AppData::default(),
             Err(error) => return Err(error),
         };
+        for provider in &mut data.providers {
+            crate::ai::migrate_text_endpoint(provider);
+        }
         let store = Self {
             file_log_context: None,
             inner: Arc::new(StoreInner {
@@ -272,9 +275,10 @@ impl AppStore {
             ));
         }
         let mut glossary = glossary;
-        glossary
-            .entries
-            .retain(|entry| !entry.source.trim().is_empty() && !entry.target.trim().is_empty());
+        glossary.entries.retain(|entry| {
+            !entry.source.trim().is_empty()
+                && (entry.do_not_translate || !entry.target.trim().is_empty())
+        });
         let mut data = self.inner.data.write();
         upsert(&mut data.glossaries, glossary.clone(), |value| &value.id);
         drop(data);
@@ -480,6 +484,7 @@ fn validate_provider(mut provider: Provider) -> Result<Provider, io::Error> {
             "Provider URL must begin with http:// or https://",
         ));
     }
+    crate::ai::migrate_text_endpoint(&mut provider);
     Ok(provider)
 }
 
