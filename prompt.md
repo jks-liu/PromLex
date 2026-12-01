@@ -215,7 +215,7 @@ Translated PDF text cannot fit its original layout at a readable font size (7.7p
 - 新增一个About页面，copyright LIU Jinchen。同时在https://github.com/jks-liu/PromLex/releases 检测有无新版本
 - About页包含项目GitHub官网链接
 
-### 日期
+### 2026年11月30日
 models.rs中的PREVIOUS_TRANSLATION_PROMPT和LEGACY_TRANSLATION_PROMPT都是什么遗留代码？可以清除吗。DEFAULT_TRANSLATION_PROMPT和ai.rs中的translation_direction有什么关系？translation_direction中的提示词是我手工编写的，DEFAULT_TRANSLATION_PROMPT等也请按照这个改写。
 
 本次修改提示词的配置不需要向前兼容，不要担心覆盖用户编辑
@@ -237,7 +237,16 @@ glossary还可以添加（本词）不用翻译标识。
   视频声音使用中文，字幕使用中英双语。
   包含github项目地址及其二维码
   copyright LIU Jinchen
+  
+### 2026年12月1日
 
+为什么默认的“Faithful translation”提示词还是包含“Automatically detect the source language.”，明明源码里已经没有了。
+
+可这个是软件自带的默认模板，除非用户修改了，否则应该跟随软件更新而更新。
+
+### 2026年12月2日
+
+提示词中的语言改成`代码（语言本身）`如`zh-CN(简体中文)`，单纯的代码有些较弱的LLM会有问题。
 
 ## TODO
 - 取消后再翻译可能有问题

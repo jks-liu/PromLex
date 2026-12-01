@@ -226,9 +226,10 @@ pub async fn translate_image(
     let prompt = if request.prompt_id.as_deref().is_none_or(str::is_empty) {
         build_messages(&data, request).0
     } else {
+        let source = prompt_source_language(request);
+        let target = prompt_language(&request.target_language);
         let mut instruction = format!(
-        "Translate every readable text element in this image from {} to {}. Preserve all non-text pixels, composition, layout, visual style, font scale and colors. Replace the original text with the translation and return the edited image only.",
-        if request.source_language == "auto" { "the automatically detected source language" } else { &request.source_language }, request.target_language
+            "Translate every readable text element in this image from {source} to {target}. Preserve all non-text pixels, composition, layout, visual style, font scale and colors. Replace the original text with the translation and return the edited image only."
         );
         instruction.push_str("\n\n");
         instruction.push_str(&build_messages(&data, request).0);
@@ -409,9 +410,35 @@ fn secondary_language(request: &TranslateRequest) -> Option<&str> {
         .filter(|value| !value.is_empty())
 }
 
+fn prompt_language(language: &str) -> &str {
+    let language = language.trim();
+    match language.to_ascii_lowercase().as_str() {
+        "en" => "en(English)",
+        "zh" | "zh-cn" => "zh-CN(简体中文)",
+        "zh-tw" => "zh-TW(繁體中文)",
+        "ja" => "ja(日本語)",
+        "ko" => "ko(한국어)",
+        "fr" => "fr(Français)",
+        "de" => "de(Deutsch)",
+        "es" => "es(Español)",
+        "ru" => "ru(Русский)",
+        "ar" => "ar(العربية)",
+        "tlh" => "tlh(tlhIngan Hol)",
+        _ => language,
+    }
+}
+
+fn prompt_source_language(request: &TranslateRequest) -> &str {
+    if request.source_language.trim().eq_ignore_ascii_case("auto") {
+        "the automatically detected source language"
+    } else {
+        prompt_language(&request.source_language)
+    }
+}
+
 fn translation_direction(request: &TranslateRequest) -> String {
-    let target = request.target_language.trim();
-    match secondary_language(request) {
+    let target = prompt_language(&request.target_language);
+    match secondary_language(request).map(prompt_language) {
         Some(secondary) => format!(
             "Translate faithfully to {target}. If it is already in {target}, translate to {secondary}."
         ),
@@ -604,17 +631,12 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
         .map(|prompt| prompt.content.as_str())
         .unwrap_or(crate::models::DEFAULT_TRANSLATION_PROMPT);
     let glossary = glossary_text(false);
+    let source = prompt_source_language(request);
+    let target = prompt_language(&request.target_language);
     let render = |input: &str| {
         input
-            .replace(
-                "{{source_language}}",
-                if request.source_language == "auto" {
-                    "the automatically detected source language"
-                } else {
-                    &request.source_language
-                },
-            )
-            .replace("{{target_language}}", &request.target_language)
+            .replace("{{source_language}}", source)
+            .replace("{{target_language}}", target)
             .replace("{{translation_direction}}", &direction)
             .replace(
                 "{{glossary}}",
@@ -1578,7 +1600,7 @@ mod tests {
         let request = TranslateRequest {
             text: "Hello".to_string(),
             source_language: "English".to_string(),
-            target_language: "Chinese".to_string(),
+            target_language: "zh-CN".to_string(),
             secondary_target_language: None,
             existing_translation: None,
             provider_id: "provider".to_string(),
@@ -1592,9 +1614,29 @@ mod tests {
 
         let (system, user) = build_messages(&AppData::default(), &request);
 
-        assert!(system.starts_with("Translate faithfully to Chinese."));
+        assert!(system.starts_with("Translate faithfully to zh-CN(简体中文)."));
         assert!(system.ends_with("Additional instructions:\nUse a friendly tone."));
         assert_eq!(user, "Text to translate:\nHello");
+    }
+
+    #[test]
+    fn prompt_variables_describe_the_languages() {
+        let mut data = AppData::default();
+        data.prompts[0].content =
+            "{{source_language}} → {{target_language}}. {{translation_direction}}".into();
+        let mut request: TranslateRequest = serde_json::from_value(json!({
+            "text": "Hello", "sourceLanguage": "en", "targetLanguage": "zh",
+            "secondaryTargetLanguage": "ja", "providerId": "provider",
+            "promptId": "faithful-translation"
+        }))
+        .unwrap();
+        let (system, _) = build_messages(&data, &request);
+        assert_eq!(system, "en(English) → zh-CN(简体中文). Translate faithfully to zh-CN(简体中文). If it is already in zh-CN(简体中文), translate to ja(日本語).");
+
+        request.source_language = "auto".into();
+        request.target_language = "Esperanto".into();
+        let (system, _) = build_messages(&data, &request);
+        assert!(system.starts_with("the automatically detected source language → Esperanto."));
     }
 
     #[test]

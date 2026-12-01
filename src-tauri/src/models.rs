@@ -212,12 +212,24 @@ pub struct ConfigurationImport {
 
 pub const DEFAULT_TRANSLATION_PROMPT: &str = "{{translation_direction}} Keep the original tone, formatting, markup and line breaks. Use the glossary where relevant. Return only the translation.\n\n{{glossary}}";
 
+pub(crate) const DEFAULT_PROMPT_ID: &str = "faithful-translation";
+// Shipped templates carry this fixed timestamp. The editor timestamps each user save.
+pub(crate) const DEFAULT_PROMPT_TIMESTAMP: &str = "2026-01-01T00:00:00Z";
+
+impl PromptTemplate {
+    pub(crate) fn refresh_builtin_content(&mut self) {
+        if self.id == DEFAULT_PROMPT_ID && self.updated_at == DEFAULT_PROMPT_TIMESTAMP {
+            self.content = DEFAULT_TRANSLATION_PROMPT.to_string();
+        }
+    }
+}
+
 fn default_prompts() -> Vec<PromptTemplate> {
     vec![PromptTemplate {
-        id: "faithful-translation".to_string(),
+        id: DEFAULT_PROMPT_ID.to_string(),
         name: "Faithful translation".to_string(),
         content: DEFAULT_TRANSLATION_PROMPT.to_string(),
-        updated_at: "2026-01-01T00:00:00Z".to_string(),
+        updated_at: DEFAULT_PROMPT_TIMESTAMP.to_string(),
     }]
 }
 
@@ -309,6 +321,24 @@ mod tests {
     use super::{
         AppSettings, DownloadLocation, Provider, ProxyMode, ReasoningParser, TranslateOptions,
     };
+
+    #[test]
+    fn only_unedited_builtin_prompts_follow_the_current_default() {
+        let mut prompt = super::default_prompts().pop().unwrap();
+        prompt.content = "Old shipped content".into();
+        prompt.refresh_builtin_content();
+        assert_eq!(prompt.content, super::DEFAULT_TRANSLATION_PROMPT);
+
+        prompt.content = "My instructions".into();
+        prompt.updated_at = "2026-12-01T12:00:00Z".into();
+        prompt.refresh_builtin_content();
+        assert_eq!(prompt.content, "My instructions");
+
+        prompt.id = "custom".into();
+        prompt.updated_at = super::DEFAULT_PROMPT_TIMESTAMP.into();
+        prompt.refresh_builtin_content();
+        assert_eq!(prompt.content, "My instructions");
+    }
 
     #[test]
     fn settings_default_timeout_is_180_seconds() {
