@@ -384,30 +384,7 @@ fn validate_languages(request: &TranslateRequest) -> Result<(), AiError> {
             "Source and target languages are required".to_string(),
         ));
     }
-    if secondary_language(request).is_some_and(|secondary| {
-        let normalize = |language: &str| {
-            let language = language.trim().to_lowercase();
-            if language == "zh" {
-                "zh-cn".to_string()
-            } else {
-                language
-            }
-        };
-        normalize(&request.target_language) == normalize(secondary)
-    }) {
-        return Err(AiError::Message(
-            "The secondary language must differ from the target language".to_string(),
-        ));
-    }
     Ok(())
-}
-
-fn secondary_language(request: &TranslateRequest) -> Option<&str> {
-    request
-        .secondary_target_language
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
 }
 
 fn prompt_language(language: &str) -> &str {
@@ -438,12 +415,7 @@ fn prompt_source_language(request: &TranslateRequest) -> &str {
 
 fn translation_direction(request: &TranslateRequest) -> String {
     let target = prompt_language(&request.target_language);
-    match secondary_language(request).map(prompt_language) {
-        Some(secondary) => format!(
-            "Translate faithfully to {target}. If it is already in {target}, translate to {secondary}."
-        ),
-        None => format!("Translate faithfully to {target}."),
-    }
+    format!("Translate faithfully to {target}.")
 }
 
 fn enabled_provider(data: &AppData, id: &str) -> Result<Provider, AiError> {
@@ -474,7 +446,7 @@ async fn translate_with_data_instruction(
         .filter(|text| !text.is_empty());
     if let Some(prefix) = existing {
         system.push_str(&format!(
-            "\n\nContinue the translation using the two fields in the user message. The source field contains the full original text and determines the translation direction. The existingTranslation field contains the user's current draft. Match the draft to the part of the source it covers by meaning. The draft may have been edited, may end mid-sentence, or may predate new text added to the source. Keep the draft exactly as provided. Output only the missing continuation, including any spaces or line breaks needed to join it directly to the draft. If all of the source is already covered, output exactly {TRANSLATION_COMPLETE}."
+            "\n\nContinue the translation using the two fields in the user message. The source field contains the full original text. The existingTranslation field contains the user's current draft. Match the draft to the part of the source it covers by meaning. The draft may have been edited, may end mid-sentence, or may predate new text added to the source. Keep the draft exactly as provided. Output only the missing continuation, including any spaces or line breaks needed to join it directly to the draft. If all of the source is already covered, output exactly {TRANSLATION_COMPLETE}."
         ));
         user = json!({ "source": request.text, "existingTranslation": prefix }).to_string();
     }
@@ -569,9 +541,7 @@ fn record_ai_log<E: std::fmt::Display>(
 }
 
 fn append_language_description(prompt: &mut String, request: &TranslateRequest) {
-    if request.source_language.trim() == "火星文"
-        || request.target_language.trim() == "火星文"
-        || secondary_language(request) == Some("火星文")
+    if request.source_language.trim() == "火星文" || request.target_language.trim() == "火星文"
     {
         prompt.push_str("\n\n");
         prompt.push_str(MARTIAN_LANGUAGE_DESCRIPTION);
@@ -579,7 +549,6 @@ fn append_language_description(prompt: &mut String, request: &TranslateRequest) 
 }
 
 fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String) {
-    let direction = translation_direction(request);
     let glossary_text = |preserved_only: bool| {
         data.glossaries
             .iter()
@@ -614,13 +583,6 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
     };
     if request.prompt_id.as_deref().is_none_or(str::is_empty) {
         let mut system = request.additional_prompt.trim().to_string();
-        if secondary_language(request).is_some() {
-            if !system.is_empty() {
-                system.push_str("\n\n");
-            }
-            system.push_str(&direction);
-            append_language_description(&mut system, request);
-        }
         append_preserved_terms(&mut system);
         return (system, request.text.clone());
     }
@@ -631,6 +593,7 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
         .map(|prompt| prompt.content.as_str())
         .unwrap_or(crate::models::DEFAULT_TRANSLATION_PROMPT);
     let glossary = glossary_text(false);
+    let direction = translation_direction(request);
     let source = prompt_source_language(request);
     let target = prompt_language(&request.target_language);
     let render = |input: &str| {
@@ -658,10 +621,6 @@ fn build_messages(data: &AppData, request: &TranslateRequest) -> (String, String
     if !request.additional_prompt.trim().is_empty() {
         system.push_str("\n\nAdditional instructions:\n");
         system.push_str(request.additional_prompt.trim());
-    }
-    if secondary_language(request).is_some() && !template.contains("{{translation_direction}}") {
-        system.push_str("\n\n");
-        system.push_str(&direction);
     }
     if let Some(summary) = request
         .context_summary
@@ -1577,7 +1536,6 @@ mod tests {
             text: "original".to_string(),
             source_language: "English".to_string(),
             target_language: "Chinese".to_string(),
-            secondary_target_language: None,
             existing_translation: None,
             provider_id: "provider".to_string(),
             prompt_id: None,
@@ -1601,7 +1559,6 @@ mod tests {
             text: "Hello".to_string(),
             source_language: "English".to_string(),
             target_language: "zh-CN".to_string(),
-            secondary_target_language: None,
             existing_translation: None,
             provider_id: "provider".to_string(),
             prompt_id: Some("faithful-translation".to_string()),
@@ -1626,12 +1583,15 @@ mod tests {
             "{{source_language}} → {{target_language}}. {{translation_direction}}".into();
         let mut request: TranslateRequest = serde_json::from_value(json!({
             "text": "Hello", "sourceLanguage": "en", "targetLanguage": "zh",
-            "secondaryTargetLanguage": "ja", "providerId": "provider",
+            "providerId": "provider",
             "promptId": "faithful-translation"
         }))
         .unwrap();
         let (system, _) = build_messages(&data, &request);
-        assert_eq!(system, "en(English) → zh-CN(简体中文). Translate faithfully to zh-CN(简体中文). If it is already in zh-CN(简体中文), translate to ja(日本語).");
+        assert_eq!(
+            system,
+            "en(English) → zh-CN(简体中文). Translate faithfully to zh-CN(简体中文)."
+        );
 
         request.source_language = "auto".into();
         request.target_language = "Esperanto".into();
@@ -1677,7 +1637,6 @@ mod tests {
             text: "Hello".into(),
             source_language: "English".into(),
             target_language: "Martian".into(),
-            secondary_target_language: None,
             existing_translation: None,
             provider_id: "provider".into(),
             prompt_id: None,

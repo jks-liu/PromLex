@@ -303,7 +303,6 @@ impl TranslateOptions {
             text: String::new(),
             source_language: self.source_language,
             target_language: self.target_language,
-            secondary_target_language: None,
             existing_translation: None,
             provider_id: self.provider_id,
             prompt_id: self.prompt_id,
@@ -384,8 +383,6 @@ pub struct TranslateRequest {
     pub text: String,
     pub source_language: String,
     pub target_language: String,
-    #[serde(default)]
-    pub secondary_target_language: Option<String>,
     #[serde(default)]
     pub existing_translation: Option<String>,
     pub provider_id: String,

@@ -75,9 +75,6 @@ h1 { font-size: 26px; line-height: 1.2; margin-bottom: 7px; font-weight: 700; }
 .translation-tab-actions .icon-button { width: 30px; }
 .translation-status { margin-top: 8px; }
 .translation-options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, .9fr) minmax(0, 1fr); align-items: start; gap: 6px 9px; background: #e8edef; border: 1px solid #d4dde1; padding: 8px 10px; border-radius: 6px; margin-bottom: 8px; }
-@media (min-width: 981px) {
-  .translation-options.with-secondary-language { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
 .additional-prompt { grid-column: 1 / -1; }
 .additional-prompt > summary { color: #176b5a; font-size: 12px; font-weight: 600; cursor: pointer; }
 .additional-prompt textarea { min-height: 62px; }
@@ -100,7 +97,7 @@ textarea { padding: 12px; resize: vertical; line-height: 1.55; }
 .language-options button:hover, .language-options button.selected { background: #e8f3ef; color: #176b5a; }
 .language-options span { margin: 0; color: inherit; font-size: 13px; font-weight: 500; }
 .language-options small { color: #809098; font-size: 11px; }
-.language-custom-hint, .secondary-language-hint { display: block; margin-top: 5px; color: #708089; font-size: 11px; line-height: 1.35; }
+.language-custom-hint { display: block; margin-top: 5px; color: #708089; font-size: 11px; line-height: 1.35; }
 .check-row { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: #33454f; font-size: 12px; }
 .check-row input { height: 14px; width: 14px; accent-color: #1c7c67; }
 .check-row span { margin: 0; font-size: 12px; color: inherit; font-weight: 500; }

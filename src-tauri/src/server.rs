@@ -840,7 +840,6 @@ async fn test_provider(
         text: "Reply with OK only.".to_string(),
         source_language: "English".to_string(),
         target_language: "English".to_string(),
-        secondary_target_language: None,
         existing_translation: None,
         provider_id: id,
         prompt_id: None,

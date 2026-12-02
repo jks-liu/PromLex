@@ -2,7 +2,7 @@ import { Ban, Check, Clipboard, Languages, Play } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { translateStream } from "../api";
-import { languageKey, TranslationOptions, type TranslationOptionsValue } from "../components/TranslationOptions";
+import { TranslationOptions, type TranslationOptionsValue } from "../components/TranslationOptions";
 import { TranslationTabs, useTranslationTabs } from "../components/TranslationTabs";
 import type { BootstrapData } from "../types";
 
@@ -61,10 +61,7 @@ function TextTranslation({
   const [copied, setCopied] = useState(false);
   const request = useRef<AbortController>(null);
   const copyTimer = useRef<number>(undefined);
-  const target = languageKey(options.targetLanguage);
-  const secondary = languageKey(options.secondaryTargetLanguage || "");
-  const sameLanguage = Boolean(target && secondary === target);
-  const canTranslate = Boolean(source.trim() && options.providerId && target && secondary && !sameLanguage);
+  const canTranslate = Boolean(source.trim() && options.providerId && options.targetLanguage.trim());
 
   useEffect(() => () => {
     request.current?.abort();
@@ -123,8 +120,7 @@ function TextTranslation({
 
   return (
     <>
-      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} prompts={data.prompts} glossaries={data.glossaries} showSecondaryLanguage />
-      {sameLanguage && <p className="alert error-alert">{t("translate.differentLanguages")}</p>}
+      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} prompts={data.prompts} glossaries={data.glossaries} />
       <div className="editor-grid">
         <section className="editor-panel">
           <header className="source-header">

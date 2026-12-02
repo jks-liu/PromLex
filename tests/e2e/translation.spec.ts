@@ -37,7 +37,7 @@ test("text tabs keep their drafts and continue a cancelled stream from the edite
     } })).ok()).toBeTruthy();
     await page.addInitScript((id) => {
       localStorage.setItem("tranova-language", "en");
-      localStorage.setItem("tranova-translate-options", JSON.stringify({ providerId: id, targetLanguage: "en", secondaryTargetLanguage: "fr" }));
+      localStorage.setItem("tranova-translate-options", JSON.stringify({ providerId: id, targetLanguage: "en", secondaryTargetLanguage: "en" }));
     }, providerId);
     await page.goto("/");
     const textPage = page.getByRole("region", { name: "Translate text" });
@@ -46,7 +46,9 @@ test("text tabs keep their drafts and continue a cancelled stream from the edite
     await source.fill("Already in English. Another sentence.");
     await textPage.getByRole("button", { name: "Translate", exact: true }).click();
     await expect(result).toHaveValue("Partial");
-    expect(requests[0].messages[0].content).toContain("If it is already in en, translate to fr.");
+    expect(requests[0].messages[0].content).toBe(
+      "Translate faithfully to en(English). Keep the original tone, formatting, markup and line breaks. Use the glossary where relevant. Return only the translation.\n\nNo special terminology.",
+    );
 
     await textPage.getByRole("button", { name: "New tab", exact: true }).click();
     await expect(source).toHaveValue("");

@@ -3,7 +3,7 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BootstrapData } from "../types";
 import { Modal } from "./Modal";
-import { languageKey, languageLabel, type TranslationOptionsValue } from "./TranslationOptions";
+import { languageLabel, type TranslationOptionsValue } from "./TranslationOptions";
 
 export function useTranslationTabs(data: BootstrapData, kind: "text" | "file") {
   const prefix = useId();
@@ -13,7 +13,7 @@ export function useTranslationTabs(data: BootstrapData, kind: "text" | "file") {
   const [drafts, setDrafts] = useState(() => [{
     id: `${prefix}-0`,
     name: "",
-    options: readOptions(storageKey, data, kind === "text"),
+    options: readOptions(storageKey, data),
   }]);
   const providerId = data.providers.find((provider) => provider.enabled)?.id || "";
   const tabs = drafts.map((tab) => ({
@@ -117,7 +117,7 @@ export function TranslationTabs({ session }: { session: ReturnType<typeof useTra
   );
 }
 
-function readOptions(key: string, data: BootstrapData, showSecondaryLanguage: boolean): TranslationOptionsValue {
+function readOptions(key: string, data: BootstrapData): TranslationOptionsValue {
   const fallback: TranslationOptionsValue = {
     sourceLanguage: "auto",
     targetLanguage: "zh-CN",
@@ -134,12 +134,10 @@ function readOptions(key: string, data: BootstrapData, showSecondaryLanguage: bo
     // The saved preferences are optional.
   }
   const targetLanguage = stored?.targetLanguage === "zh" ? "zh-CN" : stored?.targetLanguage || fallback.targetLanguage;
-  const secondary = stored?.secondaryTargetLanguage || (languageKey(targetLanguage) === "en" ? "zh-CN" : "en");
   const { reasoningEffort, glossaryIds, providerId, promptId, additionalPrompt } = stored || {};
   return {
     ...fallback,
     targetLanguage,
-    ...(showSecondaryLanguage ? { secondaryTargetLanguage: secondary } : {}),
     providerId: providerId ?? fallback.providerId,
     promptId: promptId ?? fallback.promptId,
     additionalPrompt: additionalPrompt ?? fallback.additionalPrompt,
