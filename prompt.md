@@ -252,6 +252,8 @@ glossary还可以添加（本词）不用翻译标识。
 
 删除第二语言功能
 
+“The AI provider ended the stream without a result”,昨天还是好的
+
 ## TODO
 - 取消后再翻译可能有问题
 

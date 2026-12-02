@@ -1085,6 +1085,12 @@ fn append_chat_completion_stream_line(
             .unwrap_or("Chat Completions API returned an error event");
         return Err(AiError::Message(message.to_string()));
     }
+    if let (Some(code), Some(message)) = (
+        value["code"].as_i64().filter(|code| *code < 0),
+        value["msg"].as_str(),
+    ) {
+        return Err(AiError::Message(format!("{message} ({code})")));
+    }
     append_chat_completion_value(&value, content, stream);
     Ok(value
         .pointer("/choices/0/finish_reason")
@@ -1752,6 +1758,14 @@ mod tests {
             Some(&json!(true))
         );
         assert_eq!(medium["thinking_token_budget"], 4_096);
+    }
+
+    #[test]
+    fn chat_preserves_intern_account_error_in_successful_http_response() {
+        let body = r#"{"code":-20035,"msg":"请前往「个人中心」绑定手机号","data":{}}"#;
+        let error = append_chat_completion_stream_line(body.as_bytes(), &mut String::new(), None)
+            .unwrap_err();
+        assert_eq!(error.to_string(), "请前往「个人中心」绑定手机号 (-20035)");
     }
 
     #[test]
