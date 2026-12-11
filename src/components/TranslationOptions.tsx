@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Glossary, PromptTemplate, Provider, ReasoningEffort } from "../types";
+import type { Glossary, Provider } from "../types";
 
 const LANGUAGES = ["en", "zh-CN", "zh-TW", "ja", "ko", "fr", "de", "es", "ru", "ar", "tlh", "火星文"];
 
@@ -9,17 +9,13 @@ export interface TranslationOptionsValue {
   sourceLanguage: string;
   targetLanguage: string;
   providerId: string;
-  promptId: string;
-  additionalPrompt: string;
   glossaryIds: string[];
-  reasoningEffort: ReasoningEffort;
 }
 
 interface TranslationOptionsProps {
   value: TranslationOptionsValue;
   onChange: (next: TranslationOptionsValue) => void;
   providers: Provider[];
-  prompts: PromptTemplate[];
   glossaries: Glossary[];
 }
 
@@ -28,10 +24,8 @@ export function languageLabel(language: string, translate: (key: string) => stri
   return LANGUAGES.includes(normalized) ? translate(`languages.${normalized}`) : language;
 }
 
-export function TranslationOptions({ value, onChange, providers, prompts, glossaries }: TranslationOptionsProps) {
+export function TranslationOptions({ value, onChange, providers, glossaries }: TranslationOptionsProps) {
   const { t } = useTranslation();
-  const instructionsId = useId();
-  const helpId = useId();
   const update = (patch: Partial<TranslationOptionsValue>) => onChange({ ...value, ...patch, sourceLanguage: "auto" });
 
   const toggleGlossary = (id: string) => {
@@ -57,22 +51,6 @@ export function TranslationOptions({ value, onChange, providers, prompts, glossa
           {providers.filter((provider) => provider.enabled).map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
         </select>
       </label>
-      <label>
-        <span>{t("translate.prompt")}</span>
-        <select value={value.promptId} onChange={(event) => update({ promptId: event.target.value })}>
-          <option value="">{t("common.none")}</option>
-          {prompts.map((prompt) => <option key={prompt.id} value={prompt.id}>{prompt.name}</option>)}
-        </select>
-      </label>
-      <label>
-        <span>{t("translate.reasoning")}</span>
-        <select value={value.reasoningEffort} onChange={(event) => update({ reasoningEffort: event.target.value as ReasoningEffort })}>
-          <option value="none">{t("translate.reasoningNone")}</option>
-          <option value="low">{t("translate.reasoningLow")}</option>
-          <option value="medium">{t("translate.reasoningMedium")}</option>
-          <option value="high">{t("translate.reasoningHigh")}</option>
-        </select>
-      </label>
       <fieldset className="glossary-picker">
         <legend>{t("translate.glossaries")}</legend>
         <div>
@@ -85,27 +63,6 @@ export function TranslationOptions({ value, onChange, providers, prompts, glossa
           ))}
         </div>
       </fieldset>
-      <details className="additional-prompt">
-        <summary>{t("translate.additionalPrompt")}</summary>
-        <div className="instructions-heading">
-          <details className="template-help">
-            <summary>{t("translate.templateHelp")}</summary>
-            <div className="template-help-content" id={helpId}>
-              <p>{t("translate.templateHelpText")}</p>
-              <p>{t("translate.templateVariables")}</p>
-              <p>{t("translate.instructionsHelp")}</p>
-            </div>
-          </details>
-        </div>
-        <textarea
-          id={instructionsId}
-          aria-label={t("translate.additionalPrompt")}
-          aria-describedby={helpId}
-          value={value.additionalPrompt}
-          onChange={(event) => update({ additionalPrompt: event.target.value })}
-          placeholder={t("translate.additionalPromptPlaceholder")}
-        />
-      </details>
     </div>
   );
 }

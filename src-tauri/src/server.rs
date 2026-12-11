@@ -23,8 +23,7 @@ use crate::{
     jobs::FileJobManager,
     models::{
         AppData, AppSettings, ConfigurationImport, FileJobStatus, Glossary, HistoryEntry, LogsData,
-        PromptTemplate, Provider, ProviderModel, ProxyMode, TranslateOptions, TranslateRequest,
-        TranslationResult,
+        Provider, ProviderModel, ProxyMode, TranslateOptions, TranslateRequest, TranslationResult,
     },
     scheduler::{AiScheduler, Priority},
     store::AppStore,
@@ -52,7 +51,6 @@ struct BootstrapResponse {
     version: String,
     providers: Vec<Provider>,
     glossaries: Vec<Glossary>,
-    prompts: Vec<PromptTemplate>,
     settings: AppSettings,
     history: Vec<HistoryEntry>,
     logs: LogsData,
@@ -138,8 +136,6 @@ fn api_router(state: ServerState) -> Router {
         .route("/api/providers/models", post(discover_models))
         .route("/api/glossaries", put(save_glossary))
         .route("/api/glossaries/{id}", delete(delete_glossary))
-        .route("/api/prompts", put(save_prompt))
-        .route("/api/prompts/{id}", delete(delete_prompt))
         .route("/api/settings", put(save_settings))
         .route("/api/logs", get(logs))
         .route("/api/logs/{kind}", delete(clear_logs))
@@ -225,7 +221,6 @@ async fn bootstrap(State(state): State<ApiState>) -> Json<BootstrapResponse> {
     let AppData {
         providers,
         glossaries,
-        prompts,
         settings,
         history,
         ..
@@ -235,7 +230,6 @@ async fn bootstrap(State(state): State<ApiState>) -> Json<BootstrapResponse> {
         version: env!("CARGO_PKG_VERSION").to_string(),
         providers,
         glossaries,
-        prompts,
         settings,
         history,
         logs: LogsData {
@@ -842,12 +836,10 @@ async fn test_provider(
         target_language: "English".to_string(),
         existing_translation: None,
         provider_id: id,
-        prompt_id: None,
-        additional_prompt: String::new(),
         glossary_ids: Vec::new(),
-        reasoning_effort: "none".to_string(),
         summarize: false,
         context_summary: None,
+        preserve_markdown: false,
     };
     state
         .scheduler
@@ -909,23 +901,6 @@ async fn delete_glossary(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn save_prompt(
-    State(state): State<ApiState>,
-    Json(prompt): Json<PromptTemplate>,
-) -> Result<Json<PromptTemplate>, ApiError> {
-    Ok(Json(
-        state.store.save_prompt(prompt).map_err(ApiError::from_io)?,
-    ))
-}
-
-async fn delete_prompt(
-    State(state): State<ApiState>,
-    Path(id): Path<String>,
-) -> Result<StatusCode, ApiError> {
-    state.store.delete_prompt(&id).map_err(ApiError::from_io)?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
 async fn save_settings(
     State(state): State<ApiState>,
     Json(settings): Json<AppSettings>,
@@ -949,10 +924,6 @@ async fn import_data(
         "glossaries" => state
             .store
             .replace_glossaries(read_import(body, "glossaries")?)
-            .map_err(ApiError::from_io)?,
-        "prompts" => state
-            .store
-            .replace_prompts(read_import(body, "prompts")?)
             .map_err(ApiError::from_io)?,
         "providers" => state
             .store

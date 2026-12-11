@@ -1,5 +1,3 @@
-export type ReasoningEffort = "none" | "low" | "medium" | "high";
-export type ReasoningParser = "auto" | "openai" | "qwen3" | "deepseek_r1" | "deepseek_v3" | "glm45" | "gemma4" | "granite" | "intern";
 export type ProxyMode = "none" | "settings" | "system";
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -14,7 +12,6 @@ export interface Provider {
   baseUrl: string;
   model: string;
   textEndpoint: "/responses" | "/chat/completions";
-  reasoningParser: ReasoningParser;
   apiKey: string;
   proxyMode: ProxyMode;
   enabled: boolean;
@@ -41,13 +38,6 @@ export interface Glossary {
   updatedAt: string;
 }
 
-export interface PromptTemplate {
-  id: string;
-  name: string;
-  content: string;
-  updatedAt: string;
-}
-
 export interface AppSettings {
   language: "en" | "zh-CN";
   proxyUrl: string;
@@ -69,7 +59,6 @@ export interface BootstrapData {
   version: string;
   providers: Provider[];
   glossaries: Glossary[];
-  prompts: PromptTemplate[];
   settings: AppSettings;
   history: HistoryEntry[];
   logs: LogsData;
@@ -100,10 +89,7 @@ export interface TranslateRequest {
   targetLanguage: string;
   existingTranslation?: string;
   providerId: string;
-  promptId?: string;
-  additionalPrompt: string;
   glossaryIds: string[];
-  reasoningEffort: ReasoningEffort;
   summarize?: boolean;
 }
 

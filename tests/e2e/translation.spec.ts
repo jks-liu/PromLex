@@ -4,7 +4,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 test("text tabs keep their drafts and continue a cancelled stream from the edited prefix", async ({ page, request }) => {
-  const requests: { messages: { role: string; content: string }[] }[] = [];
+  const requests: { messages: { role: string; content: string }[]; reasoning_effort: string; chat_template_kwargs: { enable_thinking: boolean } }[] = [];
   let disconnected = false;
   let continuationDisconnected = false;
   const server = createServer((incoming, response) => {
@@ -37,7 +37,9 @@ test("text tabs keep their drafts and continue a cancelled stream from the edite
     } })).ok()).toBeTruthy();
     await page.addInitScript((id) => {
       localStorage.setItem("tranova-language", "en");
-      localStorage.setItem("tranova-translate-options", JSON.stringify({ providerId: id, targetLanguage: "en", secondaryTargetLanguage: "en" }));
+      localStorage.setItem("tranova-translate-options", JSON.stringify({
+        providerId: id, targetLanguage: "en", promptId: "legacy", additionalPrompt: "Old instruction", reasoningEffort: "high",
+      }));
     }, providerId);
     await page.goto("/");
     const textPage = page.getByRole("region", { name: "Translate text" });
@@ -49,6 +51,8 @@ test("text tabs keep their drafts and continue a cancelled stream from the edite
     expect(requests[0].messages[0].content).toBe(
       "Translate faithfully to en(English). Keep the original tone, formatting, markup and line breaks. Use the glossary where relevant. Return only the translation.\n\nNo special terminology.",
     );
+    expect(requests[0].reasoning_effort).toBe("none");
+    expect(requests[0].chat_template_kwargs.enable_thinking).toBe(false);
 
     await textPage.getByRole("button", { name: "New tab", exact: true }).click();
     await expect(source).toHaveValue("");
@@ -141,13 +145,18 @@ test("file tabs keep separate selections and focus jobs submitted from each tab"
 
 test("semantic file translation keeps format separators and records the actual job in AI logs", async ({ request }) => {
   const received: string[] = [];
+  const instructions: string[] = [];
+  const efforts: string[] = [];
   const server = createServer((incoming, response) => {
     let body = "";
     incoming.on("data", (chunk) => { body += chunk.toString(); });
     incoming.on("end", () => {
       const payload = JSON.parse(body);
-      const text: string = payload.messages.find((message: { role: string }) => message.role === "user").content;
+      const [system, user] = payload.messages;
+      const text = user.content.replace(/^Text to translate:\n/, "");
       received.push(text);
+      instructions.push(system.content);
+      efforts.push(payload.reasoning_effort);
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end(JSON.stringify({ choices: [{ message: { content: text.replaceAll("Hello", "你好").replaceAll("World", "世界").replaceAll("Name", "名称").replaceAll("Value", "数值") } }] }));
     });
@@ -164,7 +173,10 @@ test("semantic file translation keeps format separators and records the actual j
       model: "qwen3", reasoningParser: "qwen3", apiKey: "", proxyMode: "none", enabled: true,
       supportsImages: false, contextSize: 4096, maxSegments: 1, maxConcurrent: 2, textTranslationModel: false,
     } })).ok()).toBeTruthy();
-    const options = { providerId, sourceLanguage: "en", targetLanguage: "zh-CN", outputMode: "bilingual" };
+    const options = {
+      providerId, sourceLanguage: "en", targetLanguage: "zh-CN", outputMode: "bilingual",
+      promptId: "legacy", additionalPrompt: "Old instruction", reasoningEffort: "high",
+    };
     const fixtures = [
       { name: "semantic.md", source: "# Hello\n\nHello\nWorld\n\n- Hello\n  - World\n\n| Name | Value |\n| --- | --- |\n| Hello | World |\n\n```txt\nHello code\n```\n", expected: ["# Hello\n\n---\n\n# 你好", "Hello\nWorld\n\n---\n\n你好\n世界", "- Hello\n  - World\n\n---\n\n- 你好\n  - 世界", "| Hello | World |\n\n---\n\n| 名称 | 数值 |", "```txt\nHello code\n```"] },
       { name: "semantic.html", source: "<p title='Hello'>Hello &amp; World</p><script>const x = 'Hello';</script>", expected: ["<p title=\"Hello\">Hello &amp; World<br>─────<br>你好 &amp; 世界</p>", "<script>const x = 'Hello';</script>"] },
@@ -193,6 +205,7 @@ test("semantic file translation keeps format separators and records the actual j
     expect(received).toContain("Hello\nWorld");
     expect(received).toContain("- Hello\n  - World");
     expect(received.some((text) => text.includes("Hello code"))).toBeFalsy();
+    expect(instructions.some((text) => text.includes("Preserve all Markdown syntax"))).toBe(true);
     const separator = "\n<split>&\n\n";
     for (const fixture of fixtures) {
       const submitted = await request.post("/api/translate-file", { multipart: {
@@ -209,6 +222,8 @@ test("semantic file translation keeps format separators and records the actual j
       else expect(output).toContain(`Hello${separator}你好`);
     }
     expect((await request.post("/api/translate", { data: { ...options, text: "Hello text" } })).ok()).toBeTruthy();
+    expect(instructions.every((text) => text.startsWith("Translate faithfully to zh-CN(简体中文).") && !text.includes("Old instruction"))).toBe(true);
+    expect(new Set(efforts)).toEqual(new Set(["none"]));
     const textLogs = await (await request.get("/api/logs?kind=text&pageSize=100")).json();
     const textLog = textLogs.items.find((entry: { provider: string }) => entry.provider === "Semantic file test");
     expect(textLog.jobId).toBeNull();

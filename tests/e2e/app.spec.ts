@@ -110,7 +110,7 @@ test("language options use native names and stay visible while typing", async ({
   await expect(page.locator(".translate-page .language-custom-hint")).toHaveText("You can also enter any language directly.");
 });
 
-test("provider text endpoint is independent of the model and reasoning parser", async ({ page }) => {
+test("provider text endpoint is independent of the model", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("tranova-language", "en"));
   await page.goto("/");
   await page.getByRole("button", { name: "AI providers" }).click();
@@ -118,8 +118,7 @@ test("provider text endpoint is independent of the model and reasoning parser", 
   const endpoint = page.getByRole("combobox", { name: "Text endpoint", exact: true });
   await expect(endpoint).toHaveValue("/responses");
   await endpoint.selectOption("/chat/completions");
-  await page.getByRole("combobox", { name: /^Reasoning parser/ }).selectOption("openai");
-  await expect(endpoint).toHaveValue("/chat/completions");
+  await expect(page.getByRole("combobox", { name: /^Reasoning parser/ })).toHaveCount(0);
   await page.getByRole("combobox", { name: /^Model/ }).fill("Intern-S2");
   await expect(endpoint).toHaveValue("/chat/completions");
   await endpoint.selectOption("/responses");
@@ -137,30 +136,22 @@ test("provider enabled checkbox has a visible label", async ({ page }) => {
   await expect(enabled).toBeChecked();
 });
 
-test("translation controls share a row and explain template use", async ({ page }) => {
+test("text and file translation show language, provider and glossary controls", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("tranova-language", "en"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const options = page.locator(".translate-page .translation-options");
-  const prompt = await options.getByRole("combobox", { name: "Prompt", exact: true }).boundingBox();
-  const reasoning = await options.getByRole("combobox", { name: "Reasoning effort", exact: true }).boundingBox();
-  const glossary = await options.getByRole("group", { name: "Glossaries", exact: true }).boundingBox();
-  expect(Math.abs(prompt!.y - reasoning!.y)).toBeLessThan(2);
-  expect(Math.abs(prompt!.y - glossary!.y)).toBeLessThan(25);
-  const instructions = options.getByRole("textbox", { name: "Translation instructions" });
-  await expect(instructions).toBeHidden();
-  await options.getByText("Translation instructions", { exact: true }).click();
-  await expect(instructions).toBeVisible();
-  await instructions.fill("Keep the original formatting.");
-  await options.getByText("How to use templates", { exact: true }).click();
-  await expect(options.locator(".template-help-content")).toContainText("{{target_language}}");
-  await expect(options.locator(".template-help-content")).toContainText("{{text}}");
-  await expect(options.locator(".template-help-content")).toContainText("appended to the selected template");
-  await options.getByText("Translation instructions", { exact: true }).click();
-  await expect(instructions).toBeHidden();
-  await options.getByText("Translation instructions", { exact: true }).click();
-  await expect(instructions).toHaveValue("Keep the original formatting.");
+  await expect(page.getByRole("button", { name: "Prompts", exact: true })).toHaveCount(0);
+  const checkOptions = async (section: string) => {
+    const options = page.locator(`${section} .translation-options`);
+    await expect(options.getByRole("combobox")).toHaveCount(2);
+    await expect(options.getByRole("combobox", { name: "Target language" })).toBeVisible();
+    await expect(options.getByRole("combobox", { name: "AI provider" })).toBeVisible();
+    await expect(options.getByRole("group", { name: "Glossaries" })).toBeVisible();
+    await expect(options.getByText("Translation instructions", { exact: true })).toHaveCount(0);
+  };
+  await checkOptions(".translate-page");
   await page.getByRole("button", { name: "Files", exact: true }).click();
+  await checkOptions(".files-page");
   await expect(page.locator(".files-page .page-heading")).toHaveCount(0);
   await expect(page.locator(".files-page").getByRole("combobox", { name: "Source language" })).toHaveCount(0);
 });
@@ -223,16 +214,20 @@ test("configuration and provider backups round-trip with optional API keys", asy
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const configuration = await exportJson("Export configuration");
-    expect(Object.keys(configuration).sort()).toEqual(["glossaries", "prompts", "providers", "settings"]);
+    expect(Object.keys(configuration).sort()).toEqual(["glossaries", "providers", "settings"]);
     configuration.settings.aiTimeoutSeconds = 93;
     const invalid = await request.post("/api/import/configuration", {
       data: { ...configuration, providers: [...configuration.providers, { ...provider, id: "invalid-backup-test", baseUrl: "invalid" }] },
     });
     expect(invalid.status()).toBe(400);
     expect((await (await request.get("/api/bootstrap")).json()).settings.aiTimeoutSeconds).toBe(original.settings.aiTimeoutSeconds);
-    await upload("Import configuration", configuration);
+    await upload("Import configuration", {
+      ...configuration,
+      prompts: [{ id: "legacy", name: "Legacy prompt", content: "Custom instructions", updatedAt: "" }],
+    });
     await expect(page.getByRole("status")).toHaveText("Import complete");
     const restored = await (await request.get("/api/bootstrap")).json();
+    expect(restored).not.toHaveProperty("prompts");
     expect(restored.settings.aiTimeoutSeconds).toBe(93);
     expect(restored.providers.find((item: { id: string }) => item.id === provider.id).apiKey).toBe(provider.apiKey);
   } finally {

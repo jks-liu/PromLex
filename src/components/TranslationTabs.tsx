@@ -21,7 +21,6 @@ export function useTranslationTabs(data: BootstrapData, kind: "text" | "file") {
     options: {
       ...tab.options,
       providerId: data.providers.some((provider) => provider.enabled && provider.id === tab.options.providerId) ? tab.options.providerId : providerId,
-      promptId: !tab.options.promptId || data.prompts.some((prompt) => prompt.id === tab.options.promptId) ? tab.options.promptId : data.prompts[0]?.id || "",
     },
   }));
   const active = tabs.find((tab) => tab.id === activeId) || tabs[0];
@@ -122,10 +121,7 @@ function readOptions(key: string, data: BootstrapData): TranslationOptionsValue 
     sourceLanguage: "auto",
     targetLanguage: "zh-CN",
     providerId: data.providers.find((provider) => provider.enabled)?.id || "",
-    promptId: data.prompts[0]?.id || "",
-    additionalPrompt: "",
     glossaryIds: [],
-    reasoningEffort: "none",
   };
   let stored: Partial<TranslationOptionsValue> | null = null;
   try {
@@ -134,14 +130,11 @@ function readOptions(key: string, data: BootstrapData): TranslationOptionsValue 
     // The saved preferences are optional.
   }
   const targetLanguage = stored?.targetLanguage === "zh" ? "zh-CN" : stored?.targetLanguage || fallback.targetLanguage;
-  const { reasoningEffort, glossaryIds, providerId, promptId, additionalPrompt } = stored || {};
+  const { glossaryIds, providerId } = stored || {};
   return {
     ...fallback,
     targetLanguage,
     providerId: providerId ?? fallback.providerId,
-    promptId: promptId ?? fallback.promptId,
-    additionalPrompt: additionalPrompt ?? fallback.additionalPrompt,
     glossaryIds: Array.isArray(glossaryIds) ? glossaryIds : [],
-    reasoningEffort: reasoningEffort === "low" || reasoningEffort === "medium" || reasoningEffort === "high" ? reasoningEffort : "none",
   };
 }

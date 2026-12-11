@@ -37,7 +37,7 @@ export function ConfigurationTransfer({ data, scope, onImported }: {
   const exportBackup = () => {
     const providers = data.providers.map((provider) => ({ ...provider, apiKey: includeKeys ? provider.apiKey : undefined }));
     const backup = scope === "configuration"
-      ? { settings: data.settings, providers, glossaries: data.glossaries, prompts: data.prompts }
+      ? { settings: data.settings, providers, glossaries: data.glossaries }
       : { providers };
     downloadJson(`promlex-${scope}.json`, backup);
     setShowExport(false);

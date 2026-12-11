@@ -20,7 +20,7 @@ While PromLex is running, you can open the same workspace in a browser on this c
 ## Translate a passage
 
 1. Open **Translate** and select the provider and target language. PromLex detects the source language.
-2. Paste the passage into **Source**. For a one-off request, enter **Translation instructions**, such as “Use short sentences suitable for a ship’s checklist.” For recurring work, save the instruction in **Prompts** and select that template next time.
+2. Paste the passage into **Source**. PromLex uses its built-in translation prompt with reasoning disabled.
 3. To use a preferred term, open **Glossaries → New glossary**, add a source term and its translation (for example, *logbook* → *航海日志*), and save. Back in **Translate**, tick the glossary. You can select several glossaries or mark a product name **Do not translate**.
 4. Click **Translate** and review the result alongside the source. **Copy result** copies the raw text even when **Render Markdown** is on. Open **History** to revisit a translation.
 

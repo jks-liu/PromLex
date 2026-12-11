@@ -330,7 +330,7 @@ async fn translate_file_with_cache(
                 .map_err(|_| FileError::Message("Only UTF-8 text files are supported".into()))?;
             let blocks = crate::markdown::translation_blocks(text);
             let mut markdown_options = options.clone();
-            markdown_options.additional_prompt.push_str("\nPreserve all Markdown syntax, indentation, links, code, list markers and table structure. Return only the translated Markdown block.");
+            markdown_options.preserve_markdown = true;
             let translated = translate_fragments(
                 store, scheduler,
                 blocks.iter().map(|range| text[range.clone()].to_string()).collect(),
@@ -2214,13 +2214,7 @@ async fn translate_fragments(
             FileError::Message("Selected AI provider does not exist or is disabled".to_string())
         })?;
     let maximum = (provider.context_size / 4).max(256);
-    // Without a template, send raw segments individually so batch formatting
-    // instructions cannot silently add a translation prompt of their own.
-    let maximum_segments = if options.prompt_id.as_deref().is_none_or(str::is_empty) {
-        1
-    } else {
-        provider.max_segments.max(1)
-    };
+    let maximum_segments = provider.max_segments.max(1);
     let max_concurrent = provider.max_concurrent.max(1);
     let file_concurrent = if provider.text_translation_model && max_concurrent > 1 {
         max_concurrent - 1

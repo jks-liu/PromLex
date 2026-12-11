@@ -10,6 +10,7 @@ pub struct Provider {
     #[serde(default)]
     pub text_endpoint: Option<TextEndpoint>,
     #[serde(default)]
+    // Existing providers may use an alias that hides the model family.
     pub reasoning_parser: ReasoningParser,
     #[serde(default)]
     pub api_key: String,
@@ -102,15 +103,6 @@ pub struct Glossary {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PromptTemplate {
-    pub id: String,
-    pub name: String,
-    pub content: String,
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     #[serde(default = "default_language")]
     pub language: String,
@@ -182,13 +174,11 @@ impl Default for AppSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppData {
     #[serde(default)]
     pub providers: Vec<Provider>,
-    #[serde(default = "default_prompts")]
-    pub prompts: Vec<PromptTemplate>,
     #[serde(default)]
     pub glossaries: Vec<Glossary>,
     #[serde(default)]
@@ -207,44 +197,6 @@ pub struct ConfigurationImport {
     pub settings: AppSettings,
     pub providers: Vec<Provider>,
     pub glossaries: Vec<Glossary>,
-    pub prompts: Vec<PromptTemplate>,
-}
-
-pub const DEFAULT_TRANSLATION_PROMPT: &str = "{{translation_direction}} Keep the original tone, formatting, markup and line breaks. Use the glossary where relevant. Return only the translation.\n\n{{glossary}}";
-
-pub(crate) const DEFAULT_PROMPT_ID: &str = "faithful-translation";
-// Shipped templates carry this fixed timestamp. The editor timestamps each user save.
-pub(crate) const DEFAULT_PROMPT_TIMESTAMP: &str = "2026-01-01T00:00:00Z";
-
-impl PromptTemplate {
-    pub(crate) fn refresh_builtin_content(&mut self) {
-        if self.id == DEFAULT_PROMPT_ID && self.updated_at == DEFAULT_PROMPT_TIMESTAMP {
-            self.content = DEFAULT_TRANSLATION_PROMPT.to_string();
-        }
-    }
-}
-
-fn default_prompts() -> Vec<PromptTemplate> {
-    vec![PromptTemplate {
-        id: DEFAULT_PROMPT_ID.to_string(),
-        name: "Faithful translation".to_string(),
-        content: DEFAULT_TRANSLATION_PROMPT.to_string(),
-        updated_at: DEFAULT_PROMPT_TIMESTAMP.to_string(),
-    }]
-}
-
-impl Default for AppData {
-    fn default() -> Self {
-        Self {
-            providers: Vec::new(),
-            prompts: default_prompts(),
-            glossaries: Vec::new(),
-            settings: AppSettings::default(),
-            history: Vec::new(),
-            system_logs: Vec::new(),
-            ai_conversations: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -274,13 +226,7 @@ pub struct TranslateOptions {
     pub target_language: String,
     pub provider_id: String,
     #[serde(default)]
-    pub prompt_id: Option<String>,
-    #[serde(default)]
-    pub additional_prompt: String,
-    #[serde(default)]
     pub glossary_ids: Vec<String>,
-    #[serde(default = "default_reasoning_effort")]
-    pub reasoning_effort: String,
     #[serde(default)]
     pub summarize: bool,
     #[serde(default)]
@@ -305,12 +251,10 @@ impl TranslateOptions {
             target_language: self.target_language,
             existing_translation: None,
             provider_id: self.provider_id,
-            prompt_id: self.prompt_id,
-            additional_prompt: self.additional_prompt,
             glossary_ids: self.glossary_ids,
-            reasoning_effort: self.reasoning_effort,
             summarize: self.summarize,
             context_summary: None,
+            preserve_markdown: false,
         }
     }
 }
@@ -320,24 +264,6 @@ mod tests {
     use super::{
         AppSettings, DownloadLocation, Provider, ProxyMode, ReasoningParser, TranslateOptions,
     };
-
-    #[test]
-    fn only_unedited_builtin_prompts_follow_the_current_default() {
-        let mut prompt = super::default_prompts().pop().unwrap();
-        prompt.content = "Old shipped content".into();
-        prompt.refresh_builtin_content();
-        assert_eq!(prompt.content, super::DEFAULT_TRANSLATION_PROMPT);
-
-        prompt.content = "My instructions".into();
-        prompt.updated_at = "2026-12-01T12:00:00Z".into();
-        prompt.refresh_builtin_content();
-        assert_eq!(prompt.content, "My instructions");
-
-        prompt.id = "custom".into();
-        prompt.updated_at = super::DEFAULT_PROMPT_TIMESTAMP.into();
-        prompt.refresh_builtin_content();
-        assert_eq!(prompt.content, "My instructions");
-    }
 
     #[test]
     fn settings_default_timeout_is_180_seconds() {
@@ -363,7 +289,6 @@ mod tests {
         let request = options.into_request();
         assert!(request.text.is_empty());
         assert_eq!(request.target_language, "zh");
-        assert_eq!(request.reasoning_effort, "none");
     }
 
     #[test]
@@ -387,21 +312,13 @@ pub struct TranslateRequest {
     pub existing_translation: Option<String>,
     pub provider_id: String,
     #[serde(default)]
-    pub prompt_id: Option<String>,
-    #[serde(default)]
-    pub additional_prompt: String,
-    #[serde(default)]
     pub glossary_ids: Vec<String>,
-    #[serde(default = "default_reasoning_effort")]
-    pub reasoning_effort: String,
     #[serde(default)]
     pub summarize: bool,
-    #[serde(default, skip_serializing)]
+    #[serde(skip)]
     pub context_summary: Option<String>,
-}
-
-fn default_reasoning_effort() -> String {
-    "none".to_string()
+    #[serde(skip)]
+    pub preserve_markdown: bool,
 }
 
 #[derive(Debug, Serialize)]

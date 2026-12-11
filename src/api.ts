@@ -5,7 +5,6 @@ import type {
   FileResumeInput,
   Glossary,
   HistoryEntry,
-  PromptTemplate,
   Provider,
   ProviderModel,
   ReleaseCheck,
@@ -121,12 +120,9 @@ export const api = {
   saveGlossary: (glossary: Glossary) =>
     request<Glossary>("/glossaries", { method: "PUT", body: JSON.stringify(glossary) }),
   deleteGlossary: (id: string) => request<void>(`/glossaries/${id}`, { method: "DELETE" }),
-  savePrompt: (prompt: PromptTemplate) =>
-    request<PromptTemplate>("/prompts", { method: "PUT", body: JSON.stringify(prompt) }),
-  deletePrompt: (id: string) => request<void>(`/prompts/${id}`, { method: "DELETE" }),
   saveSettings: (settings: AppSettings) =>
     request<AppSettings>("/settings", { method: "PUT", body: JSON.stringify(settings) }),
-  importData: (kind: "glossaries" | "prompts" | "providers" | "configuration", data: unknown) =>
+  importData: (kind: "glossaries" | "providers" | "configuration", data: unknown) =>
     request<BootstrapData>(`/import/${kind}`, { method: "POST", body: JSON.stringify(data) }),
   deleteHistory: (id: string) => request<void>(`/history/${encodeURIComponent(id)}`, { method: "DELETE" }),
   clearHistory: () => request<void>("/history", { method: "DELETE" }),

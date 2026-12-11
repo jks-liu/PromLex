@@ -450,7 +450,6 @@ function FileTranslation({
       const payload = {
         ...options,
         sourceLanguage: "auto",
-        promptId: options.promptId || undefined,
         outputMode,
         bilingualSeparator: outputMode === "bilingual" && separator.enabled ? separator.value : undefined,
         summarize,
@@ -473,7 +472,7 @@ function FileTranslation({
 
   return (
     <>
-      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} prompts={data.prompts} glossaries={data.glossaries} />
+      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} glossaries={data.glossaries} />
       <div className="file-output-options">
         <label>
           <span>{t("files.mode")}</span>

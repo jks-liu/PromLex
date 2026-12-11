@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { Bot, Bug, FileText, History, Info, Languages, Library, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, X } from "lucide-react";
+import { Bot, Bug, FileText, History, Info, Languages, Library, Menu, PanelLeftClose, PanelLeftOpen, Settings, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-export type View = "translate" | "files" | "history" | "glossaries" | "prompts" | "providers" | "settings" | "logs" | "about";
+export type View = "translate" | "files" | "history" | "glossaries" | "providers" | "settings" | "logs" | "about";
 
 interface LayoutProps {
   view: View;
@@ -29,7 +29,6 @@ export function Layout({ view, onViewChange, children, connected, showLogs, vers
     { id: "files", icon: FileText, label: t("nav.files") },
     { id: "history", icon: History, label: t("nav.history") },
     { id: "glossaries", icon: Library, label: t("nav.glossaries") },
-    { id: "prompts", icon: Sparkles, label: t("nav.prompts") },
     { id: "providers", icon: Bot, label: t("nav.providers") },
     { id: "settings", icon: Settings, label: t("nav.settings") },
     ...(showLogs ? [{ id: "logs" as View, icon: Bug, label: t("nav.logs") }] : []),

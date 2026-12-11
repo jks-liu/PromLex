@@ -9,8 +9,8 @@ use directories::ProjectDirs;
 use parking_lot::RwLock;
 
 use crate::models::{
-    AiConversationLog, AppData, AppSettings, ConfigurationImport, Glossary, HistoryEntry,
-    PromptTemplate, Provider, SystemLogEntry,
+    AiConversationLog, AppData, AppSettings, ConfigurationImport, Glossary, HistoryEntry, Provider,
+    SystemLogEntry,
 };
 
 #[derive(Clone)]
@@ -49,9 +49,6 @@ impl AppStore {
             Err(error) if error.kind() == io::ErrorKind::NotFound => AppData::default(),
             Err(error) => return Err(error),
         };
-        for prompt in &mut data.prompts {
-            prompt.refresh_builtin_content();
-        }
         for provider in &mut data.providers {
             crate::ai::migrate_text_endpoint(provider);
         }
@@ -296,36 +293,6 @@ impl AppStore {
         self.persist()
     }
 
-    pub fn save_prompt(&self, mut prompt: PromptTemplate) -> Result<PromptTemplate, io::Error> {
-        if prompt.id.trim().is_empty()
-            || prompt.name.trim().is_empty()
-            || prompt.content.trim().is_empty()
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "Prompt id, name and content are required",
-            ));
-        }
-        if prompt.id == crate::models::DEFAULT_PROMPT_ID
-            && prompt.updated_at == crate::models::DEFAULT_PROMPT_TIMESTAMP
-        {
-            prompt.updated_at = unix_timestamp_millis();
-        }
-        let mut data = self.inner.data.write();
-        upsert(&mut data.prompts, prompt.clone(), |value| &value.id);
-        drop(data);
-        self.persist()?;
-        Ok(prompt)
-    }
-
-    pub fn delete_prompt(&self, id: &str) -> Result<(), io::Error> {
-        let mut data = self.inner.data.write();
-        data.prompts
-            .retain(|prompt| prompt.id != id || id == crate::models::DEFAULT_PROMPT_ID);
-        drop(data);
-        self.persist()
-    }
-
     pub fn save_settings(&self, settings: AppSettings) -> Result<AppSettings, io::Error> {
         let settings = validate_settings(settings)?;
         self.inner.data.write().settings = settings.clone();
@@ -341,7 +308,6 @@ impl AppStore {
         next.settings = settings;
         merge_providers(&mut next.providers, providers);
         merge_glossaries(&mut next.glossaries, backup.glossaries);
-        merge_prompts(&mut next.prompts, backup.prompts);
         self.write_data(&next)?;
         *data = next;
         Ok(())
@@ -387,11 +353,6 @@ impl AppStore {
         self.persist()
     }
 
-    pub fn replace_prompts(&self, prompts: Vec<PromptTemplate>) -> Result<(), io::Error> {
-        merge_prompts(&mut self.inner.data.write().prompts, prompts);
-        self.persist()
-    }
-
     fn persist(&self) -> Result<(), io::Error> {
         self.write_data(&self.inner.data.read())
     }
@@ -419,18 +380,6 @@ fn merge_glossaries(current: &mut Vec<Glossary>, glossaries: Vec<Glossary>) {
     for glossary in glossaries {
         if !glossary.id.trim().is_empty() && !glossary.name.trim().is_empty() {
             upsert(current, glossary, |value| &value.id);
-        }
-    }
-}
-
-fn merge_prompts(current: &mut Vec<PromptTemplate>, prompts: Vec<PromptTemplate>) {
-    for mut prompt in prompts {
-        prompt.refresh_builtin_content();
-        if !prompt.id.trim().is_empty()
-            && !prompt.name.trim().is_empty()
-            && !prompt.content.trim().is_empty()
-        {
-            upsert(current, prompt, |value| &value.id);
         }
     }
 }

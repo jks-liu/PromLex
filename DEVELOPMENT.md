@@ -147,7 +147,7 @@ The browser installation command is only needed once per machine. If Chromium is
 
 Configure at least one enabled AI provider before translating. Use an OpenAI-compatible base URL that exposes the selected text endpoint and enter the model's context size manually when model discovery does not report it. Provider API keys and all application data are stored in the current user's platform data directory and are never sent to the PromLex Web frontend except through the local loopback service. Web binding is restricted to loopback addresses (`127.0.0.1` or `::1`) so another device cannot read the local configuration.
 
-Changes to the Web listening address or port take effect after restarting PromLex. The default prompt can be edited but is retained if deletion is requested, ensuring a usable translation instruction is always available.
+Changes to the Web listening address or port take effect after restarting PromLex. Translation uses the built-in prompts and requests disabled reasoning from the selected model.
 
 ## Troubleshooting
 
@@ -159,7 +159,7 @@ Get-NetTCPConnection -LocalPort 48731 -ErrorAction SilentlyContinue
 
 Close an existing PromLex instance before starting another standalone server or running the end-to-end suite. The Web address and port can also be changed in Settings; restart PromLex after changing them.
 
-For isolated tests or development data, set `TRANOVA_DATA_DIR` to a separate directory before starting the server. This prevents test providers, prompts, glossaries and history from changing your normal application data.
+For isolated tests or development data, set `TRANOVA_DATA_DIR` to a separate directory before starting the server. This prevents test providers, glossaries and history from changing your normal application data.
 
 ## Platform notes
 

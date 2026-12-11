@@ -82,7 +82,6 @@ function TextTranslation({
           ...options,
           text: source,
           sourceLanguage: "auto",
-          promptId: options.promptId || undefined,
           existingTranslation: continueTranslation ? result : undefined,
         },
         (text) => {
@@ -120,7 +119,7 @@ function TextTranslation({
 
   return (
     <>
-      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} prompts={data.prompts} glossaries={data.glossaries} />
+      <TranslationOptions value={options} onChange={onOptionsChange} providers={data.providers} glossaries={data.glossaries} />
       <div className="editor-grid">
         <section className="editor-panel">
           <header className="source-header">

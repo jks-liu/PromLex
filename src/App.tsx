@@ -7,7 +7,6 @@ import { AboutPage } from "./pages/AboutPage";
 import { FilesPage } from "./pages/FilesPage";
 import { GlossariesPage } from "./pages/GlossariesPage";
 import { HistoryPage } from "./pages/HistoryPage";
-import { PromptsPage } from "./pages/PromptsPage";
 import { ProvidersPage } from "./pages/ProvidersPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TranslatePage } from "./pages/TranslatePage";
@@ -72,7 +71,6 @@ export default function App() {
     files: <FilesPage data={data} onReload={load} active={view === "files"} />,
     history: <HistoryPage data={data} onReload={load} />,
     glossaries: <GlossariesPage data={data} onReload={load} />,
-    prompts: <PromptsPage data={data} onReload={load} />,
     providers: <ProvidersPage data={data} onReload={load} />,
     settings: <SettingsPage data={data} onReload={load} />,
     logs: <LogsPage data={data} />,

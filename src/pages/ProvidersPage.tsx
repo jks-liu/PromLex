@@ -17,7 +17,6 @@ function blankProvider(): Provider {
     id: crypto.randomUUID(),
     ...DEFAULT_PROVIDER,
     textEndpoint: "/responses",
-    reasoningParser: "auto",
     apiKey: "",
     proxyMode: "settings",
     enabled: true,
@@ -136,9 +135,6 @@ export function ProvidersPage({ data, onReload }: { data: BootstrapData; onReloa
                 <option value="/chat/completions">/chat/completions</option>
               </select>
             </label>
-            {editing.textEndpoint === "/chat/completions" && (
-              <label className="full"><span>{t("provider.reasoningParser")}</span><select value={editing.reasoningParser} onChange={(event) => setEditing({ ...editing, reasoningParser: event.target.value as Provider["reasoningParser"] })}><option value="auto">{t("provider.reasoningParserAuto")}</option><option value="openai">OpenAI (reasoning_effort)</option><option value="intern">Intern (thinking_mode)</option><option value="qwen3">qwen3</option><option value="deepseek_r1">deepseek_r1</option><option value="deepseek_v3">deepseek_v3</option><option value="glm45">glm45</option><option value="gemma4">gemma4</option><option value="granite">granite</option></select><small className="field-hint">{t("provider.reasoningParserHint")}</small></label>
-            )}
             <label><span>{t("provider.contextSize")}</span><input type="number" min={1024} max={2000000} step={1024} value={editing.contextSize} onChange={(event) => setEditing({ ...editing, contextSize: Number(event.target.value) })} /></label>
             <label><span>{t("provider.maxSegments")}</span><input type="number" min={1} max={1024} value={editing.maxSegments} onChange={(event) => setEditing({ ...editing, maxSegments: Number(event.target.value) })} /></label>
             <label><span>{t("provider.maxConcurrent")}</span><input type="number" min={1} max={64} value={editing.maxConcurrent} onChange={(event) => setEditing({ ...editing, maxConcurrent: Number(event.target.value) })} /></label>
